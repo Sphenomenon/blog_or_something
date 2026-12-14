@@ -1,6 +1,5 @@
 greeting_title: 阿尔兹海默症
-greeting_kicker: 大一学生，电气类专业，具体说是功率器件方向。喜欢新怪谈，折腾一些好玩的技术，喜欢IC
-greeting_background: greeting.png
+greeting_background: diary.png
 panels:
   - id: panel-1
     title: 自我介绍

@@ -60,7 +60,7 @@ npm run verify:food-map-browser
 - Success output uses `PASS ...` style.
 - `verify-food-map.mjs` is the broad food-map gate and includes `npm run build`.
 - Browser checks use Playwright directly and mock/block third parties such as AMap, Netlify Identity, Vercount, and NetEase.
-- Build before production browser checks. Vite is kept only for isolated article-media component/fixture harnesses.
+- Build before production browser checks. The separate Next.js app in `scripts/media-app/` runs browser fixtures. JSX render checks use `tsx` with an isolated image manifest.
 - Fixture harnesses can share generated runtime folders; run those checks serially.
 - Visual checks sweep 375/768/1024/1440 widths and rely on stable `data-testid` selectors.
 

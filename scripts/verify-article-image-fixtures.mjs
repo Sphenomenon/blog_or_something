@@ -236,7 +236,7 @@ async function verifyInventory(inventory) {
 
 async function verifyIsolation(inventory) {
   const verificationRuntime = getArticleImageFixtureRuntime("verification");
-  assert.throws(() => getArticleImageFixtureRuntime("production"), /only in Vite verification mode/);
+  assert.throws(() => getArticleImageFixtureRuntime("production"), /only in verification mode/);
   assertInside(verificationRuntime.runtimeRoot, path.join(PROJECT_ROOT, ".sisyphus/evidence/article-media"), "Fixture runtime root");
   assert.equal(relativeProjectPath(verificationRuntime.runtimeRoot), ".sisyphus/evidence/article-media/fixture-runtime");
 

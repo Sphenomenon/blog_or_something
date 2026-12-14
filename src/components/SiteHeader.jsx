@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { site, sections } from "../data/yaml-loader.js";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { navigateFromLink } from "../lib/navigation.js";
 import { navigationTransition, reducedMotionTransition } from "../lib/motion.js";
+
+const MotionLink = motion.create(Link);
 
 const secondaryViews = [
   { id: "archive", label: site.nav_archive_label },
@@ -10,15 +14,15 @@ const secondaryViews = [
   { id: "food-map", label: "美食地图" }
 ];
 
-export function SiteHeader({ routeKey, activeSectionSlug, activeView, onSectionChange, onViewChange, query, onQueryChange, onSearchSubmit }) {
+export function SiteHeader({ routeKey, activeSectionSlug, activeView, query, onQueryChange, onSearchSubmit }) {
+  const router = useRouter();
+  const headerRef = useRef(null);
   const shouldReduceMotion = useReducedMotion();
   const [panelState, setPanelState] = useState({ routeKey, value: null });
   const panel = panelState.routeKey === routeKey ? panelState.value : null;
   const searchInputRef = useRef(null);
   const menuToggleRef = useRef(null);
   const searchToggleRef = useRef(null);
-  const section = sections.find(s => s.slug === activeSectionSlug);
-  const subtitle = section?.subtitle || site.header_subtitle;
 
   useEffect(() => {
     if (panel === "search") searchInputRef.current?.focus();
@@ -28,15 +32,38 @@ export function SiteHeader({ routeKey, activeSectionSlug, activeView, onSectionC
     setPanelState((current) => current.routeKey === routeKey ? current : { routeKey, value: null });
   }, [routeKey]);
 
+  // React briefly suspends delegated clicks while taking a view-transition
+  // snapshot. Forward only missed header clicks to Next after capture.
+  useEffect(() => {
+    let pending;
+    function resumeLink(event) {
+      const transition = document.activeViewTransition;
+      if (event.defaultPrevented) pending = null;
+      if (!transition || event.defaultPrevented) return;
+      const header = headerRef.current;
+      let link = event.target.closest(".site-header a[href]");
+      if (!link && event.target === document.documentElement && event.detail) {
+        link = [...header.querySelectorAll("a[href]")].find((anchor) => {
+          const { left, right, top, bottom } = anchor.getBoundingClientRect();
+          return event.clientX >= left && event.clientX < right && event.clientY >= top && event.clientY < bottom;
+        });
+      }
+      if (link) navigateFromLink(event, () => {
+        pending = event;
+        transition.finished.then(() => {
+          if (pending === event) router.push(link.getAttribute("href"));
+        });
+      }, link);
+    }
+    window.addEventListener("click", resumeLink);
+    return () => {
+      pending = null;
+      window.removeEventListener("click", resumeLink);
+    };
+  }, [router]);
+
   function setPanel(value) {
     setPanelState({ routeKey, value });
-  }
-
-  function followLink(event, navigate) {
-    navigateFromLink(event, () => {
-      setPanel(null);
-      navigate();
-    });
   }
 
   function handleEscape(event) {
@@ -47,14 +74,12 @@ export function SiteHeader({ routeKey, activeSectionSlug, activeView, onSectionC
   }
 
   return (
-    <header className="site-header" data-header-panel={panel ?? "closed"} data-header-view={activeView} onKeyDown={handleEscape}>
-      <motion.a tabIndex={0} className="brand" data-testid="brand-home" href="/" onClick={(event) => followLink(event, () => onViewChange("home"))}
+    <header ref={headerRef} className="site-header" data-header-panel={panel ?? "closed"} data-header-view={activeView} onKeyDown={handleEscape}>
+      <MotionLink prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined} tabIndex={0} className="brand" data-testid="brand-home" href="/"
         whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
         transition={shouldReduceMotion ? reducedMotionTransition : navigationTransition}>
-        <span className="kicker">{site.brand_kicker}</span>
         <span className="brand-title">{site.brand_name}</span>
-        <span className="subtitle" data-testid="site-header-subtitle">{subtitle}</span>
-      </motion.a>
+      </MotionLink>
 
       <div className="site-header__controls">
         <button ref={searchToggleRef} type="button" data-testid="header-search-toggle" aria-expanded={panel === "search"} aria-controls="site-search" aria-label="搜索文章" onClick={() => setPanel(panel === "search" ? null : "search")}>
@@ -67,39 +92,37 @@ export function SiteHeader({ routeKey, activeSectionSlug, activeView, onSectionC
 
       <nav id="site-sections-nav" className="site-nav site-nav--sections" aria-label="主导航：栏目">
         {sections.map((section) => (
-          <motion.a
+          <MotionLink prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined}
             tabIndex={0}
             key={section.slug}
             className={activeSectionSlug === section.slug ? "active" : ""}
             data-testid={`nav-section-${section.slug}`}
             href={`/sections/${section.slug}`}
             aria-current={activeSectionSlug === section.slug ? "page" : undefined}
-            onClick={(event) => followLink(event, () => onSectionChange(section.slug))}
             whileHover={shouldReduceMotion ? undefined : { scale: 1.045 }}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
             transition={shouldReduceMotion ? reducedMotionTransition : navigationTransition}
           >
             {section.shortLabel}
-          </motion.a>
+          </MotionLink>
         ))}
       </nav>
 
       <nav id="site-secondary-nav" className="site-nav site-nav--secondary" aria-label="辅助导航">
         {secondaryViews.map((view) => (
-          <motion.a
+          <MotionLink prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined}
             tabIndex={0}
             key={view.id}
             className={activeView === view.id ? "active" : ""}
             data-testid={`nav-${view.id}`}
             href={`/${view.id}`}
             aria-current={activeView === view.id ? "page" : undefined}
-            onClick={(event) => followLink(event, () => onViewChange(view.id))}
             whileHover={shouldReduceMotion ? undefined : { scale: 1.045 }}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
             transition={shouldReduceMotion ? reducedMotionTransition : navigationTransition}
           >
             {view.label}
-          </motion.a>
+          </MotionLink>
         ))}
       </nav>
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,7 +61,7 @@ async function expectFailure(action, expectedCode) {
   return expectedCode;
 }
 
-const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "nocturne-article-media-"));
+const temporaryRoot = await mkdtemp(path.join(await realpath(os.tmpdir()), "nocturne-article-media-"));
 const sourceRoot = path.join(temporaryRoot, "uploads");
 const optimizedRoot = path.join(temporaryRoot, "optimized");
 const outputRoot = path.join(optimizedRoot, "articles");

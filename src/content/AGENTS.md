@@ -11,8 +11,8 @@
 | Post authoring rules | `README.md`, `posts/*.md` | Runtime validates frontmatter in `src/data/content.js`. |
 | Section metadata | `sections/*.yaml` | Loaded/sorted by `src/data/yaml-loader.js`; backgrounds rewritten by `src/data/sections.js`. |
 | Site/header/archive/404 copy | `site.yaml` | Many keys are consumed directly by views/components. |
-| Greeting gate copy | `greeting.yaml` | Panels require `id`, `title`, `body`; image path is currently hardcoded in component CSS style. |
-| About page | `about.yaml` | Requires title/lead/body/design-system entries. |
+| Greeting gate copy | `greeting.yaml` | Panels require `id`, `title`, `body`; background comes from greeting_background. |
+| About page | `about.yaml` | Requires title, lead and body. |
 | Music player | `music.yaml` | Uses NetEase embed URL; no autoplay behavior. |
 | Friend links | `links.yaml` | Rendered only by `/sections/links`. |
 | Food places | `food-places/*.yaml` | Feature-specific rules live in `../features/food-map/AGENTS.md`. |
@@ -39,6 +39,8 @@ Optional fields:
 tags: [example, notes]
 category: Example
 sections: [前言, 正文]
+provinces: [福建, 浙江] # travel stories
+visited: [四川, 重庆] # footprint index
 ```
 
 Rules enforced by `src/data/content.js`:
@@ -49,13 +51,13 @@ Rules enforced by `src/data/content.js`:
 - `section` must exist in `src/content/sections/*.yaml`.
 - `tags` defaults to `[]`; `sections` defaults to `[正文]`; `category` defaults to empty string.
 - Posts sort by date descending, then slug ascending.
-- Inline arrays (`[a, b]`) and YAML block lists are both accepted for `tags`/`sections`.
+- Inline arrays (`[a, b]`) and YAML block lists are both accepted for `tags`, `sections`, `provinces` and `visited`.
 
 ## SECTION YAML
 
 Current slugs: `tech`, `essay`, `diary`, `reading`, `travel`, `links`.
 
-Required by loader: `slug`, `label`, `intro`, `background`. Current files also use `shortLabel`, `subtitle`, `order`, `theme`, `navKicker`.
+Required by loader: `slug`, `label`, `intro`, `background`. Current files also use `shortLabel`, `subtitle`, `order`, `theme`.
 
 Background convention:
 
@@ -67,7 +69,7 @@ Background convention:
 
 - `site.yaml`: broad UI copy; changing keys can break header/home/archive/404 views.
 - `greeting.yaml`: non-empty `panels`; each panel needs stable `id` values used as DOM ids/testids.
-- `about.yaml`: `design_system` entries need `term` + `description`.
+- `about.yaml`: page title, lead and body are required.
 - `music.yaml`: preserve `embed_url`; component forces NetEase player `auto=0`.
 - `links.yaml`: each link uses `name`, `url`, `logo`, `description`.
 

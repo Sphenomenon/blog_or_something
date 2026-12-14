@@ -9,6 +9,10 @@ const commands = [
   ["fixtures", "verify:article-media-fixtures"],
   ["parser", "verify:article-media-parser"],
   ["assets", "verify:article-media-assets"],
+  ["sources", "verify:article-media-sources"],
+  ["render", "verify:article-media-render"],
+  ["layout", "verify:article-media-layout"],
+  ["lightbox", "verify:article-media-lightbox"],
   ["browser", "verify:article-media-browser"],
   ["production-isolation", "verify:article-media-isolation"]
 ];
@@ -35,4 +39,4 @@ for (const [group, script] of commands) {
 
 await mkdir(path.dirname(EVIDENCE_PATH), { recursive: true });
 await writeFile(EVIDENCE_PATH, `${JSON.stringify({ passed: true, serial: true, results }, null, 2)}\n`);
-console.log("PASS article media aggregate verification (fixtures preflight; parser -> assets -> browser -> production isolation)");
+console.log("PASS article media aggregate verification (fixtures, parser, assets, sources, rendering, layout, lightbox, browser and production isolation)");

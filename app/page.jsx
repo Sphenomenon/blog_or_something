@@ -1,5 +1,6 @@
-import BlogRoute from "../src/BlogRoute.jsx";
+import { HomeView } from "../src/views/HomeView.jsx";
+import { postSummaries } from "../src/data/posts.js";
 
-export default function Page() {
-  return <BlogRoute pathname="/" />;
+export default function HomePage() {
+  return <HomeView posts={postSummaries} />;
 }

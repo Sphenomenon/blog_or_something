@@ -5,6 +5,7 @@ title: 走过的地方
 excerpt: 没有系统写过游记，姑且先把足迹标在地图上，后续慢慢补上。
 date: 2026-05-23
 section: travel
+visited: [甘肃, 青海, 湖南, 四川, 重庆, 浙江, 福建, 安徽, 北京, 河北, 黑龙江, 湖北, 陕西, 贵州, 云南, 江西]
 status: published
 reading: 2 min
 tags:

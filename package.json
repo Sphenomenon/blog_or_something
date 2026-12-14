@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "prepare:article-media": "npm run generate:article-media-assets && npm run validate:article-media-content",
-    "predev": "npm run prepare:article-media && npm run generate:decorative-accents && npm run generate:site-content",
+    "predev": "npm run prepare:article-media && npm run generate:site-content",
     "dev": "node scripts/dev-site.mjs",
-    "dev:verification": "npm run prepare:article-media && npm run generate:site-content && npm run prepare:article-media-verification && vite --mode verification",
+    "dev:verification": "npm run prepare:article-media && npm run generate:site-content && node scripts/media-server.mjs",
     "optimize-images": "node scripts/optimize-images.mjs",
     "generate:article-media-assets": "node scripts/generate-article-media-assets.mjs",
     "generate:decorative-accents": "node scripts/generate-decorative-accents.mjs",
@@ -15,7 +15,7 @@
     "prepare:article-media-verification": "node scripts/prepare-article-media-verification.mjs",
     "generate:food-map-json": "node scripts/generate-food-map-json.mjs",
     "generate:site-content": "node scripts/generate-site-content.mjs",
-    "prebuild": "npm run prepare:article-media && npm run generate:decorative-accents && npm run generate:site-content",
+    "prebuild": "npm run prepare:article-media && npm run generate:site-content",
     "build": "npm run optimize-images && npm run generate:food-map-json && next build",
     "preview": "node scripts/serve-static.mjs",
     "verify:visual": "node scripts/verify-visual.mjs",
@@ -50,10 +50,12 @@
     "torph": "0.1.3"
   },
   "devDependencies": {
-    "@rollup/plugin-yaml": "^4.1.2",
+    "china-map-geojson": "^1.0.4",
+    "d3-geo": "^3.1.2",
     "js-yaml": "^4.1.1",
     "playwright": "^1.60.0",
+    "polylabel": "^2.1.0",
     "sharp": "^0.34.5",
-    "vite": "^8.0.14"
+    "tsx": "^4.23.16"
   }
 }

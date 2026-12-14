@@ -55,12 +55,6 @@ const sections = [...sectionObjects].sort(
 if (!greeting.greeting_title || typeof greeting.greeting_title !== "string") {
   fail('greeting missing required field "greeting_title"');
 }
-if (
-  !greeting.greeting_kicker ||
-  typeof greeting.greeting_kicker !== "string"
-) {
-  fail('greeting missing required field "greeting_kicker"');
-}
 if (!Array.isArray(greeting.panels) || greeting.panels.length === 0) {
   fail('greeting missing required field "panels" (must be non-empty array)');
 }
@@ -96,30 +90,6 @@ if (!about.lead_text || typeof about.lead_text !== "string") {
 if (!about.body_text || typeof about.body_text !== "string") {
   fail('about missing required field "body_text"');
 }
-if (
-  !Array.isArray(about.design_system) ||
-  about.design_system.length === 0
-) {
-  fail('about missing required field "design_system" (must be non-empty array)');
-}
-for (let i = 0; i < about.design_system.length; i++) {
-  const entry = about.design_system[i];
-  if (
-    !entry.term ||
-    typeof entry.term !== "string" ||
-    entry.term.trim() === ""
-  ) {
-    fail(`about.design_system[${i}] missing required field "term"`);
-  }
-  if (
-    !entry.description ||
-    typeof entry.description !== "string" ||
-    entry.description.trim() === ""
-  ) {
-    fail(`about.design_system[${i}] missing required field "description"`);
-  }
-}
-
 // ── Site ────────────────────────────────────────────────────────────────
 
 if (!site.site_title || typeof site.site_title !== "string") {

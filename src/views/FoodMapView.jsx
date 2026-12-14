@@ -1,7 +1,8 @@
+"use client";
+
 import { SharedText } from "../components/SharedText.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { DecorativeAccent } from "../components/DecorativeAccent.jsx";
 import { aggregateFoodMapExternalSources, loadFoodMapSourceConfig } from "../features/food-map/index.js";
 import { localFoodMapPlaces, publicFoodMapPlaces } from "../features/food-map/loader.js";
 import {
@@ -175,9 +176,6 @@ export function FoodMapView() {
           </section>
         </>
       )}
-      <footer className="food-map-footer">
-        <DecorativeAccent id="food-map-header" />
-      </footer>
     </motion.section>
   );
 }

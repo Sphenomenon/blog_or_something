@@ -5,6 +5,7 @@ title: 赣
 excerpt: 南昌
 date: 2026-10-12
 section: travel
+provinces: [江西]
 status: draft
 reading: 2min
 tags:

@@ -1,19 +1,14 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
-import { createServer } from "vite";
+import { createMediaServer } from "./media-server.mjs";
 
-import { generateArticleMediaAssets } from "./article-media-assets.mjs";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const FIXTURE_ROOT = path.join(PROJECT_ROOT, "scripts/fixtures/article-images");
-const RUNTIME_ROOT = path.join(PROJECT_ROOT, ".sisyphus/evidence/article-media/lightbox-runtime");
-const SOURCE_ROOT = path.join(RUNTIME_ROOT, "uploads");
-const OUTPUT_ROOT = path.join(RUNTIME_ROOT, "optimized");
-const MANIFEST_PATH = path.join(OUTPUT_ROOT, "manifest.json");
 const EVIDENCE_ROOT = path.join(PROJECT_ROOT, ".sisyphus/evidence/article-media/browser");
 const STANDALONE_REPORT_PATH = path.join(EVIDENCE_ROOT, "lightbox-standalone.json");
 const GALLERY_REPORT_PATH = path.join(EVIDENCE_ROOT, "lightbox-gallery.json");
@@ -23,107 +18,6 @@ const VIEWPORTS = [
   { width: 375, height: 812, screenshot: "lightbox-open-mobile.png" }
 ];
 
-const fixtureSources = {
-  "/images/uploads/fixture/oversized-2400.jpg": "assets/oversized-2400.jpg",
-  "/images/uploads/fixture/alpha.png": "assets/alpha.png",
-  "/images/uploads/fixture/exif-rotated.jpg": "assets/exif-rotated.jpg",
-  "/images/uploads/fixture/portrait.webp": "assets/portrait.webp"
-};
-
-function harnessModule() {
-  return `
-    import React, { useState } from "react";
-    import { createRoot } from "react-dom/client";
-    import { ArticleMediaFigure, ArticleMediaGallery, ArticleMediaLightbox } from "/src/components/ArticleMedia.jsx";
-    import { MusicEasterEgg } from "/src/components/MusicEasterEgg.jsx";
-    import "/src/styles.css";
-
-    const local = (source, mode, alt, caption, line, focal = null) => ({
-      source, sourceType: "local", mode, alt, caption, line, focal,
-      articleSource: "scripts/fixtures/article-images/markdown/valid.md"
-    });
-    const remote = {
-      source: ${JSON.stringify(REMOTE_URL)}, sourceType: "remote", mode: "wide",
-      alt: "Remote exact alternative", caption: null, line: 18, focal: null,
-      articleSource: "scripts/fixtures/article-images/markdown/valid.md"
-    };
-    const gallery = {
-      images: [
-        local("/images/uploads/fixture/alpha.png", "gallery", "Gallery alpha alternative", "Gallery alpha caption", 21),
-        local("/images/uploads/fixture/exif-rotated.jpg", "gallery", "Gallery rotated alternative", null, 22),
-        local("/images/uploads/fixture/portrait.webp", "gallery", "Gallery portrait alternative", "Gallery portrait caption", 23)
-      ]
-    };
-
-    function ArticleHarness({ ownerKey }) {
-      return <ArticleMediaLightbox ownerKey={ownerKey}>
-        <article className="prose" data-testid="article-card">
-          <h1>Article lightbox verification</h1>
-          <div style={{ height: "720px" }} aria-hidden="true" />
-          <ArticleMediaFigure image={local("/images/uploads/fixture/oversized-2400.jpg", "standard", "Standalone exact alternative", "Standalone authored caption", 7)} mediaOrder={1} />
-          <ArticleMediaFigure image={remote} mediaOrder={2} />
-          <ArticleMediaGallery block={gallery} galleryOrder={1} mediaStartOrder={3} articleSource="scripts/fixtures/article-images/markdown/valid.md" />
-          <div style={{ height: "1000px" }} aria-hidden="true" />
-        </article>
-      </ArticleMediaLightbox>;
-    }
-
-    function Harness() {
-      const [route, setRoute] = useState("article-a");
-      return <main className="app-shell">
-        <button type="button" data-testid="route-toggle" onClick={() => setRoute((value) => value === "other" ? "article-b" : "other")}>Change route</button>
-        {route === "other" ? <section data-testid="other-route" style={{ minHeight: "4000px" }}><h1>Other route</h1></section> : <ArticleHarness ownerKey={route} />}
-        <MusicEasterEgg variant="mini" isHomeReady />
-      </main>;
-    }
-
-    createRoot(document.getElementById("root")).render(<Harness />);
-  `;
-}
-
-function verificationPlugin() {
-  return {
-    name: "article-media-lightbox-harness",
-    configureServer(server) {
-      server.middlewares.use(async (request, response, next) => {
-        if (request.url === "/__article-media-lightbox-harness") {
-          response.setHeader("Content-Type", "text/html; charset=utf-8");
-          response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Article lightbox verification</title></head><body style="color-scheme: dark; --verify-body: preserved;"><div id="root"></div><script type="module" src="/__article-media-lightbox-harness.jsx"></script></body></html>');
-          return;
-        }
-        if (request.url?.startsWith("/images/optimized/articles/")) {
-          const relative = request.url.slice("/images/optimized/articles/".length).split("?", 1)[0];
-          const assetPath = path.resolve(OUTPUT_ROOT, ...relative.split("/"));
-          if (assetPath.startsWith(`${path.resolve(OUTPUT_ROOT)}${path.sep}`)) {
-            try {
-              response.setHeader("Content-Type", "image/webp");
-              response.end(await readFile(assetPath));
-              return;
-            } catch (error) {
-              if (error.code !== "ENOENT") throw error;
-            }
-          }
-        }
-        next();
-      });
-    },
-    load(id) {
-      if (id === "/__article-media-lightbox-harness.jsx") return harnessModule();
-      return null;
-    }
-  };
-}
-
-async function prepareRuntime() {
-  await rm(RUNTIME_ROOT, { recursive: true, force: true });
-  for (const [source, fixture] of Object.entries(fixtureSources)) {
-    const relative = source.slice("/images/uploads/".length);
-    const target = path.join(SOURCE_ROOT, ...relative.split("/"));
-    await mkdir(path.dirname(target), { recursive: true });
-    await copyFile(path.join(FIXTURE_ROOT, fixture), target);
-  }
-  await generateArticleMediaAssets({ sourceRoot: SOURCE_ROOT, outputRoot: OUTPUT_ROOT, manifestPath: MANIFEST_PATH });
-}
 
 async function getState(page) {
   return page.evaluate(() => {
@@ -206,7 +100,7 @@ async function runScenario(browser, baseUrl, viewport, reducedMotion) {
   });
   await page.route(/music\.163\.com/, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>music fixture</title>" }));
 
-  await page.goto(`${baseUrl}/__article-media-lightbox-harness`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/lightbox`, { waitUntil: "networkidle" });
   const opener = page.getByTestId("article-media-opener-1");
   await opener.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo(0, 640));
@@ -281,25 +175,25 @@ async function runScenario(browser, baseUrl, viewport, reducedMotion) {
   assert.equal(gallerySources.length, 3);
   await page.getByTestId("article-media-opener-3").click();
   state = await waitForActiveImage(page, gallerySources[0]);
-  assert.equal(state.status, "Image 1 of 3");
+  assert.equal(state.status, "1 / 3");
   assert.equal(state.imageAlt, "Gallery alpha alternative");
   const next = page.getByTestId("article-media-dialog-next");
   await next.focus();
   await next.click();
   state = await waitForActiveImage(page, gallerySources[1]);
-  assert.equal(state.status, "Image 2 of 3");
+  assert.equal(state.status, "2 / 3");
   assert.equal(state.imageAlt, "Gallery rotated alternative");
   assert.equal(state.caption, null);
   assert.equal(state.activeTestId, "article-media-dialog-next");
   await page.keyboard.press("ArrowLeft");
   state = await waitForActiveImage(page, gallerySources[0]);
-  assert.equal(state.status, "Image 1 of 3");
+  assert.equal(state.status, "1 / 3");
   assert.equal(state.activeTestId, "article-media-dialog-next");
   const previous = page.getByTestId("article-media-dialog-previous");
   await previous.focus();
   await previous.click();
   state = await waitForActiveImage(page, gallerySources[2]);
-  assert.equal(state.status, "Image 3 of 3");
+  assert.equal(state.status, "3 / 3");
   assert.equal(state.imageAlt, "Gallery portrait alternative");
   assert.equal(state.caption, "Gallery portrait caption");
   assert.equal(state.activeTestId, "article-media-dialog-previous");
@@ -332,22 +226,12 @@ async function runScenario(browser, baseUrl, viewport, reducedMotion) {
   return { viewport, reducedMotion, before, final: state, requestCount: requests.length };
 }
 
-await prepareRuntime();
-const previousManifestPath = process.env.ARTICLE_IMAGE_MANIFEST_PATH;
-process.env.ARTICLE_IMAGE_MANIFEST_PATH = MANIFEST_PATH;
 let server;
 let browser;
 
 try {
   await mkdir(EVIDENCE_ROOT, { recursive: true });
-  server = await createServer({
-    root: PROJECT_ROOT,
-    configFile: path.join(PROJECT_ROOT, "vite.config.js"),
-    mode: "verification",
-    logLevel: "error",
-    plugins: [verificationPlugin()],
-    server: { host: "127.0.0.1", port: 0, strictPort: false }
-  });
+  server = await createMediaServer();
   await server.listen();
   const address = server.httpServer.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -365,6 +249,4 @@ try {
 } finally {
   await browser?.close();
   await server?.close();
-  if (previousManifestPath === undefined) delete process.env.ARTICLE_IMAGE_MANIFEST_PATH;
-  else process.env.ARTICLE_IMAGE_MANIFEST_PATH = previousManifestPath;
 }

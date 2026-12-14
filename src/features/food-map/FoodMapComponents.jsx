@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SharedText } from "../../components/SharedText.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -364,11 +365,11 @@ export function FoodMapDetail({ spot }) {
       {Array.isArray(spot.recommend) && spot.recommend.length > 0 && <p className="food-map-detail-note"><SharedText>推荐：</SharedText><SharedText>{spot.recommend.join("、")}</SharedText></p>}
       <Tags tags={spot.tags} className="food-map-detail-tags" />
       <div className="food-map-detail-meta">
-        {link && (
-          <a href={link.href} target={link.external ? "_blank" : undefined} rel={link.external ? "noopener noreferrer" : undefined}>
-            {link.external ? "打开外部记录" : "阅读关联文章"}
-          </a>
-        )}
+        {link && (link.external ? (
+          <a href={link.href} target="_blank" rel="noopener noreferrer">打开外部记录</a>
+        ) : (
+          <Link prefetch={false} href={link.href}>阅读关联文章</Link>
+        ))}
         {amapUrl && <a href={amapUrl} target="_blank" rel="noopener noreferrer">在高德地图中打开</a>}
       </div>
       <FoodMapVisits visits={spot.visits} />

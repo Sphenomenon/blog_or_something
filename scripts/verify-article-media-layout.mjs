@@ -1,19 +1,14 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
-import { createServer } from "vite";
+import { createMediaServer } from "./media-server.mjs";
 
-import { generateArticleMediaAssets } from "./article-media-assets.mjs";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const FIXTURE_ROOT = path.join(PROJECT_ROOT, "scripts/fixtures/article-images");
-const RUNTIME_ROOT = path.join(PROJECT_ROOT, ".sisyphus/evidence/article-media/fixture-runtime");
-const SOURCE_ROOT = path.join(RUNTIME_ROOT, "uploads");
-const OUTPUT_ROOT = path.join(RUNTIME_ROOT, "optimized");
-const MANIFEST_PATH = path.join(OUTPUT_ROOT, "manifest.json");
 const EVIDENCE_ROOT = path.join(PROJECT_ROOT, ".sisyphus/evidence/article-media/browser");
 const REPORT_PATH = path.join(EVIDENCE_ROOT, "layout-report.json");
 const REMOTE_URL = "https://article-media.invalid/intercepted/remote-landscape.jpg";
@@ -24,106 +19,6 @@ const VIEWPORTS = [
   { width: 1440, height: 900 }
 ];
 
-const fixtureSources = {
-  "/images/uploads/fixture/landscape-large.jpg": "assets/landscape-large.jpg",
-  "/images/uploads/fixture/portrait.webp": "assets/portrait.webp",
-  "/images/uploads/fixture/alpha.png": "assets/alpha.png",
-  "/images/uploads/fixture/exif-rotated.jpg": "assets/exif-rotated.jpg",
-  "/images/uploads/fixture/oversized-2400.jpg": "assets/oversized-2400.jpg",
-  "/images/uploads/fixture/small-320.jpg": "assets/small-320.jpg"
-};
-
-function harnessModule() {
-  return `
-    import React from "react";
-    import { createRoot } from "react-dom/client";
-    import { ArticleMediaFigure, ArticleMediaGallery } from "/src/components/ArticleMedia.jsx";
-    import "/src/styles.css";
-
-    const local = (source, mode, alt, caption, line, focal = null) => ({
-      source, sourceType: "local", mode, alt, caption, line, focal,
-      articleSource: "scripts/fixtures/article-images/markdown/valid.md"
-    });
-    const remote = {
-      source: ${JSON.stringify(REMOTE_URL)}, sourceType: "remote", mode: "standard",
-      alt: "Intercepted remote landscape", caption: "Remote verification source", line: 17,
-      focal: null, articleSource: "scripts/fixtures/article-images/markdown/valid.md"
-    };
-    const gallery = {
-      images: [
-        local("/images/uploads/fixture/alpha.png", "gallery", "Alpha gallery fixture", "A long archival caption that must wrap safely inside the equal gallery column without escaping its restrained figure frame or relying on hover disclosure.", 20),
-        local("/images/uploads/fixture/exif-rotated.jpg", "gallery", "Rotated gallery fixture", null, 21),
-        local("/images/uploads/fixture/small-320.jpg", "gallery", "Small gallery fixture", "Small source caption", 25),
-        local("/images/uploads/fixture/portrait.webp", "gallery", "Portrait gallery fixture", null, 29)
-      ]
-    };
-
-    function Harness() {
-      return <main className="app-shell">
-        <section className="article-layout" data-testid="layout-shell">
-          <aside className="rail rail-left" aria-label="Verification rail"><h4>LAYOUT</h4><p>Scoped media geometry</p></aside>
-          <article className="prose" data-testid="article-card">
-            <header className="article-hero"><p className="hero-code">VERIFY / ARTICLE MEDIA</p><h1>Calm media geometry</h1></header>
-            <p data-testid="prose-reference">A restrained prose line establishes the ordinary content bounds used by standard media.</p>
-            <ArticleMediaFigure image={local("/images/uploads/fixture/landscape-large.jpg", "standard", "Standard landscape", "Standard natural-ratio caption", 7)} mediaOrder={1} />
-            <ArticleMediaFigure image={local("/images/uploads/fixture/landscape-large.jpg", "wide", "Wide landscape", null, 10)} mediaOrder={2} />
-            <ArticleMediaFigure image={local("/images/uploads/fixture/oversized-2400.jpg", "panorama", "Panorama focal fixture", "Panorama focal 73 by 31", 14, { x: 73, y: 31 })} mediaOrder={3} />
-            <ArticleMediaFigure image={local("/images/uploads/fixture/portrait.webp", "standard", "Tall portrait fixture", "Portrait contained without clipping", 10)} mediaOrder={4} />
-            <ArticleMediaFigure image={remote} mediaOrder={5} />
-            <ArticleMediaGallery block={gallery} galleryOrder={1} mediaStartOrder={6} articleSource="scripts/fixtures/article-images/markdown/valid.md" />
-          </article>
-          <aside className="rail rail-right" aria-label="Verification notes"><h4>NOTES</h4><p>Card-bounded breakout</p></aside>
-        </section>
-      </main>;
-    }
-
-    createRoot(document.getElementById("root")).render(<Harness />);
-  `;
-}
-
-function verificationPlugin() {
-  return {
-    name: "article-media-layout-harness",
-    configureServer(server) {
-      server.middlewares.use(async (request, response, next) => {
-        if (request.url === "/__article-media-layout-harness") {
-          response.setHeader("Content-Type", "text/html; charset=utf-8");
-          response.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Article media layout verification</title></head><body><div id="root"></div><script type="module" src="/__article-media-layout-harness.jsx"></script></body></html>');
-          return;
-        }
-        if (request.url?.startsWith("/images/optimized/articles/")) {
-          const relative = request.url.slice("/images/optimized/articles/".length).split("?", 1)[0];
-          const assetPath = path.resolve(OUTPUT_ROOT, ...relative.split("/"));
-          if (assetPath.startsWith(`${path.resolve(OUTPUT_ROOT)}${path.sep}`)) {
-            try {
-              response.setHeader("Content-Type", "image/webp");
-              response.end(await readFile(assetPath));
-              return;
-            } catch (error) {
-              if (error.code !== "ENOENT") throw error;
-            }
-          }
-        }
-        next();
-      });
-    },
-    load(id) {
-      if (id === "/__article-media-layout-harness.jsx") return harnessModule();
-      return null;
-    }
-  };
-}
-
-async function prepareRuntime() {
-  await rm(RUNTIME_ROOT, { recursive: true, force: true });
-  for (const [source, fixture] of Object.entries(fixtureSources)) {
-    const relative = source.slice("/images/uploads/".length);
-    const target = path.join(SOURCE_ROOT, ...relative.split("/"));
-    await mkdir(path.dirname(target), { recursive: true });
-    await copyFile(path.join(FIXTURE_ROOT, fixture), target);
-  }
-  await generateArticleMediaAssets({ sourceRoot: SOURCE_ROOT, outputRoot: OUTPUT_ROOT, manifestPath: MANIFEST_PATH });
-}
 
 function closeEnough(actual, expected, tolerance = 1) {
   return Math.abs(actual - expected) <= tolerance;
@@ -233,22 +128,12 @@ function assertGeometry(result) {
   assert.equal(result.remoteLoaded, true, `${width} intercepted remote fixture must load`);
 }
 
-await prepareRuntime();
-const previousManifestPath = process.env.ARTICLE_IMAGE_MANIFEST_PATH;
-process.env.ARTICLE_IMAGE_MANIFEST_PATH = MANIFEST_PATH;
 let server;
 let browser;
 
 try {
   await mkdir(EVIDENCE_ROOT, { recursive: true });
-  server = await createServer({
-    root: PROJECT_ROOT,
-    configFile: path.join(PROJECT_ROOT, "vite.config.js"),
-    mode: "verification",
-    logLevel: "error",
-    plugins: [verificationPlugin()],
-    server: { host: "127.0.0.1", port: 0, strictPort: false }
-  });
+  server = await createMediaServer();
   await server.listen();
   const address = server.httpServer.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -269,7 +154,7 @@ try {
         const body = await readFile(path.join(FIXTURE_ROOT, "assets/landscape-large.jpg"));
         await route.fulfill({ status: 200, contentType: "image/jpeg", body });
       });
-      await page.goto(`${baseUrl}/__article-media-layout-harness`, { waitUntil: "networkidle" });
+      await page.goto(`${baseUrl}/layout`, { waitUntil: "networkidle" });
       const images = page.locator(".article-media__image");
       for (let imageIndex = 0; imageIndex < await images.count(); imageIndex += 1) {
         await images.nth(imageIndex).scrollIntoViewIfNeeded();
@@ -299,6 +184,4 @@ try {
 } finally {
   await browser?.close();
   await server?.close();
-  if (previousManifestPath === undefined) delete process.env.ARTICLE_IMAGE_MANIFEST_PATH;
-  else process.env.ARTICLE_IMAGE_MANIFEST_PATH = previousManifestPath;
 }

@@ -1,5 +1,5 @@
 import { getSectionBySlug, SECTION_REGISTRY } from "./sections.js";
-import { markdownModules } from "../generated/content.js";
+import { markdownModules } from "../generated/markdown.js";
 
 const allowedSections = new Set(SECTION_REGISTRY.map((s) => s.slug));
 const requiredFields = ["id", "slug", "title", "excerpt", "date", "section", "status", "reading"];
@@ -166,6 +166,8 @@ function validateAndNormalizeEntry(filePath, frontmatter, content, seenSlugs) {
     excerpt: frontmatter.excerpt,
     date: frontmatter.date,
     tags,
+    provinces: "provinces" in frontmatter ? parseArray(frontmatter.provinces, "provinces", filePath) : [],
+    visited: "visited" in frontmatter ? parseArray(frontmatter.visited, "visited", filePath) : [],
     status: frontmatter.status,
     reading: frontmatter.reading,
     category: frontmatter.category ?? "",

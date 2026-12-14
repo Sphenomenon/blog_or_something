@@ -1,8 +1,9 @@
+import { site } from "../data/yaml-loader.js";
 import { posts } from "../data/posts.js";
 import { sections } from "../data/sections.js";
 
-export const SITE_TITLE = "失眠档案馆 · Nocturne Archive";
-export const SITE_DESCRIPTION = "清醒的档案系统，记录一场正在腐朽的梦。";
+export const SITE_TITLE = site.site_title;
+export const SITE_DESCRIPTION = site.site_description;
 
 export function getRouteMetadata(pathname) {
   const path = pathname.replace(/\/$/, "").split("/").filter(Boolean).map(decodeURIComponent);

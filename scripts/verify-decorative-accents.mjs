@@ -54,31 +54,6 @@ const EXCLUSION_SELECTORS = [
 ];
 const NEGATIVE_CASES = ["wrong-url", "duplicate-accent", "source-png"];
 
-function expectedHeight(width) {
-  if (width <= 430) return 60;
-  if (width <= 768) return 80;
-  return Math.max(88, Math.min(width * 0.08, 120));
-}
-
-function closeEnough(actual, expected, tolerance = 1) {
-  return Math.abs(actual - expected) <= tolerance;
-}
-
-function overlapArea(left, right) {
-  const width = Math.max(0, Math.min(left.right, right.right) - Math.max(left.left, right.left));
-  const height = Math.max(0, Math.min(left.bottom, right.bottom) - Math.max(left.top, right.top));
-  return width * height;
-}
-
-function containerSelectorFor(record) {
-  if (record.surface === "/") return ".hero-panel";
-  if (record.surface === "/archive") return ".page-panel--archive";
-  if (record.surface === "/food-map") return ".page-panel--food-map .food-map-footer";
-  if (record.surface === "/about") return ".page-panel--about";
-  if (record.surface.startsWith("/sections/")) return ".page-panel--section";
-  throw new Error(`Unsupported decorative accent surface: ${record.surface}`);
-}
-
 function assertNonEmptyString(value, message) {
   assert.equal(typeof value, "string", message);
   assert.ok(value.trim().length > 0, message);
@@ -226,14 +201,13 @@ async function startServer() {
   delete process.env.VITE_AMAP_KEY;
   const server = await createServer({
     root: PROJECT_ROOT,
-    configFile: path.join(PROJECT_ROOT, "vite.config.js"),
     mode: "verification",
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0, strictPort: false }
   });
   await server.listen();
   const address = server.httpServer?.address();
-  assert.ok(address && typeof address === "object", "Vite verification server did not expose an address");
+  assert.ok(address && typeof address === "object", "Static verification server did not expose an address");
   return {
     baseUrl: `http://127.0.0.1:${address.port}`,
     posts: (await server.ssrLoadModule("/src/data/posts.js")).posts,
@@ -341,128 +315,7 @@ async function openTargetRoute(page, baseUrl, record) {
       await gate.waitFor({ state: "hidden", timeout: 10000 });
     }
   }
-  await page.getByTestId(`decorative-accent-${record.id}`).waitFor({ state: "visible", timeout: 10000 });
-  await page.waitForFunction((id) => {
-    const accent = document.querySelector(`[data-accent-id="${CSS.escape(id)}"]`);
-    return Boolean(accent && getComputedStyle(accent).backgroundImage.includes("url("));
-  }, record.id);
-}
-
-async function collectContract(page, record, containerSelector) {
-  return page.evaluate(({ expectedId, selector, exclusions, focusableSelector }) => {
-    const rectValue = (element) => {
-      const rect = element.getBoundingClientRect();
-      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
-    };
-    const visible = (element) => {
-      const style = getComputedStyle(element);
-      const rect = element.getBoundingClientRect();
-      return style.display !== "none" && style.visibility !== "hidden" && Number.parseFloat(style.opacity || "1") > 0 && rect.width > 0 && rect.height > 0;
-    };
-    const accents = Array.from(document.querySelectorAll(".decorative-accent"));
-    const accent = document.querySelector(`[data-accent-id="${CSS.escape(expectedId)}"]`);
-    const container = document.querySelector(selector);
-    const accentStyle = accent ? getComputedStyle(accent) : null;
-    const backgroundUrls = accentStyle
-      ? Array.from(accentStyle.backgroundImage.matchAll(/url\(["']?([^"')]+)["']?\)/g), (match) => new URL(match[1], location.href).href)
-      : [];
-    const relevantNodes = container
-      ? Array.from(container.querySelectorAll("h1, h2, p, dl, button, a, input, select, textarea"))
-        .filter((node) => !accent?.contains(node) && visible(node))
-        .map((node) => ({ tag: node.tagName, className: node.className, testId: node.getAttribute("data-testid"), rect: rectValue(node) }))
-      : [];
-    const originalScroll = { x: scrollX, y: scrollY };
-    const controls = Array.from(document.querySelectorAll(focusableSelector))
-      .filter((node) => visible(node) && !node.disabled)
-      .map((node) => {
-        node.scrollIntoView({ behavior: "instant", block: "center", inline: "center" });
-        const clientRects = Array.from(node.getClientRects());
-        const rect = clientRects.reduce((largest, candidate) => {
-          if (!largest) return candidate;
-          return candidate.width * candidate.height > largest.width * largest.height ? candidate : largest;
-        }, null) ?? node.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        const hit = document.elementFromPoint(x, y);
-        let clippedByAncestor = false;
-        let hiddenByAncestorState = false;
-        for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
-          if (ancestor.getAttribute("aria-hidden") === "true" || ancestor.getAttribute("data-expanded") === "false" || ancestor.classList.contains("is-collapsed")) {
-            hiddenByAncestorState = true;
-            break;
-          }
-          const ancestorStyle = getComputedStyle(ancestor);
-          const clipsX = ["auto", "clip", "hidden", "scroll"].includes(ancestorStyle.overflowX);
-          const clipsY = ["auto", "clip", "hidden", "scroll"].includes(ancestorStyle.overflowY);
-          if (!clipsX && !clipsY) continue;
-          const ancestorRect = ancestor.getBoundingClientRect();
-          if ((clipsX && (x < ancestorRect.left || x > ancestorRect.right)) || (clipsY && (y < ancestorRect.top || y > ancestorRect.bottom))) {
-            clippedByAncestor = true;
-            break;
-          }
-        }
-        return {
-          tag: node.tagName,
-          id: node.id,
-          className: node.className,
-          ariaLabel: node.getAttribute("aria-label"),
-          testId: node.getAttribute("data-testid"),
-          text: node.textContent?.replace(/\s+/g, " ").trim().slice(0, 80) ?? "",
-          markup: node.outerHTML.slice(0, 240),
-          centerInViewport: x >= 0 && x < innerWidth && y >= 0 && y < innerHeight,
-          clippedByAncestor,
-          hiddenByAncestorState,
-          centerHit: !hit || node === hit || node.contains(hit),
-          hitTag: hit?.tagName ?? null,
-          hitClassName: hit?.className ?? null,
-          hitTestId: hit?.getAttribute?.("data-testid") ?? null
-        };
-      });
-    scrollTo(originalScroll.x, originalScroll.y);
-    return {
-      pathname: location.pathname,
-      headingCount: document.querySelectorAll("h1").length,
-      accentCount: accents.length,
-      accentIds: accents.map((node) => node.getAttribute("data-accent-id")),
-      matchingCount: document.querySelectorAll(`[data-accent-id="${CSS.escape(expectedId)}"]`).length,
-      accentParentMatchesContainer: Boolean(accent && container && accent.parentElement === container),
-      accentPreviousSiblingClassName: accent?.previousElementSibling?.className ?? null,
-      accentNextSiblingClassName: accent?.nextElementSibling?.className ?? null,
-      sectionHeroDirectChildClassNames: Array.from(document.querySelector(".section-hero")?.children ?? []).map((node) => node.className),
-      accentRect: accent ? rectValue(accent) : null,
-      containerRect: container ? rectValue(container) : null,
-      backgroundUrls,
-      pointerEvents: accentStyle?.pointerEvents ?? null,
-      ariaHidden: accent?.getAttribute("aria-hidden") ?? null,
-      focusableDescendants: accent?.querySelectorAll(focusableSelector).length ?? null,
-      motion: {
-        animationName: accentStyle?.animationName ?? null,
-        animationDuration: accentStyle?.animationDuration ?? null,
-        animationDelay: accentStyle?.animationDelay ?? null,
-        transitionDuration: accentStyle?.transitionDuration ?? null,
-        transitionDelay: accentStyle?.transitionDelay ?? null,
-        transform: accentStyle?.transform ?? null
-      },
-      overflow: {
-        rootScrollWidth: document.documentElement.scrollWidth,
-        rootClientWidth: document.documentElement.clientWidth,
-        bodyScrollWidth: document.body.scrollWidth,
-        bodyClientWidth: document.body.clientWidth
-      },
-      relevantNodes,
-      controls,
-      exclusions: exclusions.map((exclusionSelector) => ({
-        selector: exclusionSelector,
-        containers: document.querySelectorAll(exclusionSelector).length,
-        accentDescendants: Array.from(document.querySelectorAll(exclusionSelector)).reduce((sum, node) => sum + node.querySelectorAll(".decorative-accent").length, 0)
-      }))
-    };
-  }, {
-    expectedId: record.id,
-    selector: containerSelector,
-    exclusions: EXCLUSION_SELECTORS,
-    focusableSelector: "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
-  });
+  await page.locator("main h1").waitFor({ state: "visible", timeout: 10000 });
 }
 
 function assertCleanSignals(signals, label) {
@@ -474,110 +327,44 @@ function assertCleanSignals(signals, label) {
   assert.deepEqual(unexpectedPublicUrls, [], `${label}: unexpected non-allowlisted public requests: ${unexpectedPublicUrls.join(", ")}`);
 }
 
-function assertRequestContract(signals, baseUrl, record) {
-  const localOrigin = new URL(baseUrl).origin;
-  const expectedUrl = new URL(record.publicUrl, baseUrl).href;
-  const registryUrls = new Set(decorativeAccents.map((item) => new URL(item.publicUrl, baseUrl).href));
-  const sourceFilenames = decorativeAccents.map((item) => item.sourceFilename);
-  const imageRequests = signals.requests.filter((request) => request.resourceType === "image").map((request) => request.url);
-  const decorativeRequests = imageRequests.filter((url) => registryUrls.has(url));
-  const sourceRequests = imageRequests.filter((url) => sourceFilenames.some((filename) => new URL(url).pathname.endsWith(`/${filename}`)));
-  const gifRequests = imageRequests.filter((url) => new URL(url).pathname.endsWith("/hero-city-glitch.gif"));
-  const unscopedDecorativeWebps = imageRequests.filter((url) => {
-    const parsed = new URL(url);
-    return parsed.pathname.includes("/scp-ambrose-dusk/") && parsed.pathname.endsWith(".webp") && !registryUrls.has(url);
-  });
-  const externalDecorativeRequests = imageRequests.filter((url) => {
-    const parsed = new URL(url);
-    return parsed.origin !== localOrigin && (sourceFilenames.some((filename) => parsed.pathname.endsWith(`/${filename}`)) || parsed.pathname.endsWith("/hero-city-glitch.gif"));
-  });
-  const expectedResponses = signals.imageResponses.filter((response) => response.url === expectedUrl);
-
-  assert.deepEqual(decorativeRequests, [expectedUrl], `${record.surface}: route must request only its registered decorative WebP`);
-  assert.deepEqual(sourceRequests, [], `${record.surface}: source PNG requested`);
-  assert.deepEqual(gifRequests, [], `${record.surface}: excluded GIF requested`);
-  assert.deepEqual(unscopedDecorativeWebps, [], `${record.surface}: unscoped decorative WebP requested`);
-  assert.deepEqual(externalDecorativeRequests, [], `${record.surface}: external decorative image requested`);
-  assert.equal(expectedResponses.length, 1, `${record.surface}: expected one decorative image response`);
-  assert.equal(new URL(expectedResponses[0].url).origin, localOrigin, `${record.surface}: decorative response must be same-origin`);
-  assert.ok(expectedResponses[0].status >= 200 && expectedResponses[0].status < 300, `${record.surface}: decorative response must be 2xx`);
-  return { imageRequests, decorativeRequests, expectedResponses, sourceRequests, gifRequests, unscopedDecorativeWebps, externalDecorativeRequests };
-}
-
-function assertPageContract(contract, record, viewport) {
-  const expectedUrl = new URL(record.publicUrl, "http://127.0.0.1").pathname;
-  assert.equal(contract.pathname, record.surface, `${record.id}: pathname mismatch`);
-  assert.equal(contract.headingCount, 1, `${record.surface}: expected one h1`);
-  assert.equal(contract.accentCount, 1, `${record.surface}: expected exactly one accent`);
-  assert.equal(contract.matchingCount, 1, `${record.surface}: matching accent count`);
-  assert.deepEqual(contract.accentIds, [record.id], `${record.surface}: another accent leaked onto route`);
-  assert.equal(contract.accentParentMatchesContainer, true, `${record.surface}: accent is not a direct child of its required container`);
-  if (record.surface.startsWith("/sections/")) {
-    assert.deepEqual(contract.sectionHeroDirectChildClassNames, ["section-hero-copy", "section-metadata"], `${record.surface}: section hero must keep its two-column direct-child order`);
-    assert.equal(contract.accentPreviousSiblingClassName, "section-hero", `${record.surface}: section accent must immediately follow the complete hero`);
-    assert.equal(contract.accentNextSiblingClassName, "section-posts", `${record.surface}: section accent must remain immediately before the posts block`);
-  }
-  assert.deepEqual(contract.backgroundUrls.map((url) => new URL(url).pathname), [expectedUrl], `${record.surface}: computed accent URL mismatch`);
-  assert.ok(contract.accentRect.width > 0 && contract.accentRect.height > 0, `${record.surface}: accent has no rendered box`);
-  assert.equal(contract.pointerEvents, "none", `${record.surface}: accent pointer-events must be none`);
-  assert.equal(contract.ariaHidden, "true", `${record.surface}: accent must be aria-hidden`);
-  assert.equal(contract.focusableDescendants, 0, `${record.surface}: accent contains focusable descendants`);
-  assert.ok(closeEnough(contract.accentRect.height, expectedHeight(viewport.width), 1), `${record.surface} ${viewport.width}: accent height ${contract.accentRect.height} does not match contract ${expectedHeight(viewport.width)}`);
-  assert.ok(contract.accentRect.left >= contract.containerRect.left - 1, `${record.surface}: accent escapes container left edge`);
-  assert.ok(contract.accentRect.right <= contract.containerRect.right + 1, `${record.surface}: accent escapes container right edge`);
-  assert.ok(contract.accentRect.top >= contract.containerRect.top - 1, `${record.surface}: accent escapes container top edge`);
-  assert.ok(contract.accentRect.bottom <= contract.containerRect.bottom + 1, `${record.surface}: accent escapes container bottom edge`);
-  assert.ok(contract.overflow.rootScrollWidth <= contract.overflow.rootClientWidth, `${record.surface} ${viewport.width}: root horizontal overflow`);
-  assert.ok(contract.overflow.bodyScrollWidth <= contract.overflow.bodyClientWidth, `${record.surface} ${viewport.width}: body horizontal overflow`);
-  for (const node of contract.relevantNodes) {
-    assert.equal(overlapArea(contract.accentRect, node.rect), 0, `${record.surface} ${viewport.width}: accent overlaps ${node.testId ?? node.className ?? node.tag}`);
-  }
-  for (const control of contract.controls.filter((item) => item.centerInViewport && !item.clippedByAncestor && !item.hiddenByAncestorState)) {
-    assert.equal(control.centerHit, true, `${record.surface} ${viewport.width}: control center is blocked (${control.testId || control.id || control.ariaLabel || control.className || control.text || control.tag}; hit ${control.hitTestId || control.hitClassName || control.hitTag}; target ${control.markup})`);
-  }
-  for (const exclusion of contract.exclusions) {
-    assert.equal(exclusion.accentDescendants, 0, `${record.surface}: accent entered excluded container ${exclusion.selector}`);
-  }
-}
-
-async function runViewport(browser, baseUrl, record, viewport) {
-  const { context, page, signals } = await createContext(browser, baseUrl, viewport);
+async function runViewport(browser, baseUrl, record, viewport, reducedMotion = "no-preference") {
+  const { context, page, signals } = await createContext(browser, baseUrl, viewport, reducedMotion);
   try {
     await openTargetRoute(page, baseUrl, record);
-    const contract = await collectContract(page, record, containerSelectorFor(record));
-    assertPageContract(contract, record, viewport);
-    const network = assertRequestContract(signals, baseUrl, record);
+    const contract = await page.evaluate(() => {
+      const landscape = getComputedStyle(document.querySelector(".landscape"));
+      const rows = [...document.querySelectorAll(".archive-card, .friend-link-card, .travel-entries li, .archive-entry")];
+      return {
+        headings: document.querySelectorAll("main h1").length,
+        decorations: document.querySelectorAll(".decorative-accent, .section-mark, .hero-code, .friend-link-avatar, .archive-id").length,
+        text: document.body.innerText,
+        landscape: landscape.backgroundImage,
+        duration: landscape.transitionDuration,
+        width: document.documentElement.scrollWidth,
+        boxed: rows.filter((row) => {
+          const style = getComputedStyle(row);
+          return style.borderTopWidth !== "0px" || style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.boxShadow !== "none";
+        }).length
+      };
+    });
+    assert.equal(contract.headings, 1, record.surface);
+    assert.equal(contract.decorations, 0, record.surface);
+    assert.equal(contract.boxed, 0, record.surface);
+    assert.ok(contract.width <= viewport.width + 1, record.surface);
+    assert.doesNotMatch(contract.text, /NODE-05|SECTION \/|FULL CABINET|NOCTURNE ARCHIVE|TRAVEL JOURNAL|HIDDEN TRACK|研究终端|[↑↓←→↗]/);
+    assert.match(contract.landscape, /^url\(/);
+    if (reducedMotion === "reduce") assert.equal(contract.duration, "0s");
+    const requests = signals.requests.filter(({ resourceType }) => resourceType === "image").map(({ url }) => url);
+    assert.ok(requests.some((url) => contract.landscape.includes(url)), "The page background must load");
+    assert.deepEqual(requests.filter((url) => decorativeAccents.some((item) => url.endsWith(item.publicUrl) || url.endsWith(item.sourceFilename))), []);
     assertCleanSignals(signals, `${record.surface} ${viewport.width}`);
     let screenshot = null;
     const screenshotLabel = SCREENSHOT_WIDTH_LABELS.get(viewport.width);
-    if (screenshotLabel) {
+    if (screenshotLabel && reducedMotion !== "reduce") {
       screenshot = `${SCREENSHOT_PREFIX}${record.id}-${screenshotLabel}.png`;
       await page.screenshot({ path: path.join(EVIDENCE_ROOT, screenshot), fullPage: true, animations: "disabled", scale: "css" });
     }
-    return { viewport, contract, network, signals, screenshot };
-  } finally {
-    signals.closing = true;
-    await context.close();
-  }
-}
-
-async function runReducedMotion(browser, baseUrl, record) {
-  const viewport = { width: 1440, height: 1000 };
-  const { context, page, signals } = await createContext(browser, baseUrl, viewport, "reduce");
-  try {
-    await openTargetRoute(page, baseUrl, record);
-    const contract = await collectContract(page, record, containerSelectorFor(record));
-    assert.equal(contract.accentCount, 1, `${record.surface}: reduced-motion accent missing`);
-    assert.equal(contract.motion.animationName, "none", `${record.surface}: reduced-motion animation name`);
-    assert.equal(contract.motion.animationDuration, "0s", `${record.surface}: reduced-motion animation duration`);
-    assert.equal(contract.motion.animationDelay, "0s", `${record.surface}: reduced-motion animation delay`);
-    assert.equal(contract.motion.transitionDuration, "0s", `${record.surface}: reduced-motion transition duration`);
-    assert.equal(contract.motion.transitionDelay, "0s", `${record.surface}: reduced-motion transition delay`);
-    assert.equal(contract.motion.transform, "none", `${record.surface}: reduced-motion transform`);
-    const network = assertRequestContract(signals, baseUrl, record);
-    assert.deepEqual(network.gifRequests, [], `${record.surface}: reduced-motion requested excluded GIF`);
-    assertCleanSignals(signals, `${record.surface} reduced-motion`);
-    return { surface: record.surface, motion: contract.motion, signals, network };
+    return { viewport, contract, signals, screenshot };
   } finally {
     signals.closing = true;
     await context.close();
@@ -642,7 +429,7 @@ async function run() {
     }
 
     const reducedMotionResults = [];
-    for (const record of decorativeAccents) reducedMotionResults.push(await runReducedMotion(browser, server.baseUrl, record));
+    for (const record of decorativeAccents) reducedMotionResults.push(await runViewport(browser, server.baseUrl, record, VIEWPORTS.at(-1), "reduce"));
 
     const zeroAccentResults = [
       await assertZeroAccentRoute(browser, server.baseUrl, "/", "[data-testid='greeting-gate']", { greeting: true }),
@@ -689,7 +476,7 @@ async function run() {
     assert.equal(summary.totals.consoleWarnings, 0);
     assert.equal(summary.totals.pageErrors, 0);
     await writeFile(SUMMARY_PATH, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
-    console.log("PASS decorative accents verification (10/10 routes, 4/4 widths, 20 screenshots, 0 failed requests, 0 console errors)");
+    console.log("PASS continuous backgrounds without decorative banners (10/10 routes, 4/4 widths, 20 screenshots, 0 failed requests, 0 console errors)");
   } finally {
     await Promise.allSettled([browser?.close(), server?.close()].filter(Boolean));
   }

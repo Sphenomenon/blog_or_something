@@ -1,3 +1,5 @@
+"use client";
+
 import {
   createContext,
   useCallback,
@@ -197,7 +199,7 @@ export function ArticleMediaLightbox({ ownerKey, children }) {
         {activeItem ? (
           <div className="article-lightbox__panel" data-testid="article-media-dialog-content">
             <header className="article-lightbox__header">
-              <h2 id="article-lightbox-title">Image viewer</h2>
+              <h2 id="article-lightbox-title">查看图片</h2>
               <button
                 ref={closeButtonRef}
                 className="article-lightbox__control article-lightbox__close"
@@ -205,7 +207,7 @@ export function ArticleMediaLightbox({ ownerKey, children }) {
                 data-testid="article-media-dialog-close"
                 onClick={() => closeLightbox()}
               >
-                Close
+                关闭
               </button>
             </header>
             <figure className="article-lightbox__figure">
@@ -230,10 +232,10 @@ export function ArticleMediaLightbox({ ownerKey, children }) {
                   data-testid="article-media-dialog-previous"
                   onClick={() => navigateGallery(-1)}
                 >
-                  Previous
+                  上一张
                 </button>
                 <p className="article-lightbox__status" data-testid="article-media-dialog-status" aria-live="polite">
-                  {`Image ${viewerState.index + 1} of ${viewerState.items.length}`}
+                  {`${viewerState.index + 1} / ${viewerState.items.length}`}
                 </p>
                 <button
                   className="article-lightbox__control"
@@ -241,7 +243,7 @@ export function ArticleMediaLightbox({ ownerKey, children }) {
                   data-testid="article-media-dialog-next"
                   onClick={() => navigateGallery(1)}
                 >
-                  Next
+                  下一张
                 </button>
               </footer>
             ) : null}
@@ -298,7 +300,7 @@ export function ArticleMediaFigure({
       <button
         className="article-media__opener"
         type="button"
-        aria-label={`Open image: ${image.alt}`}
+        aria-label={`查看图片，${image.alt}`}
         data-testid={`article-media-opener-${mediaOrder}`}
         data-media-order={mediaOrder}
         data-media-mode={image.mode}
@@ -345,7 +347,7 @@ export function ArticleMediaGallery({ block, galleryOrder, mediaStartOrder, arti
     <section
       id={galleryId}
       className="article-gallery"
-      aria-label={`Image gallery ${galleryOrder}`}
+      aria-label={`图集 ${galleryOrder}`}
       data-testid={galleryTestId}
       data-gallery-id={galleryId}
       data-gallery-order={galleryOrder}

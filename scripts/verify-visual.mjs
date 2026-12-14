@@ -10,6 +10,7 @@ const checks = [
   ["reading", "verify-reading-experience.mjs"],
   ["site-polish", "verify-site-polish.mjs"],
   ["decorative-accents", "verify-decorative-accents.mjs"],
+  ["travel-map", "verify-travel-map.mjs"],
   ["route-motion", "verify-route-motion.mjs"]
 ];
 

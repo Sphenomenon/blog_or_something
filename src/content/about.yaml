@@ -1,11 +1,3 @@
-code_header: MANIFEST / DESIGN SYSTEM
 page_title: 关于这座档案馆
 lead_text: 私人写作档案，长期存放。
-body_text: 收录技术、随笔、梦、读书笔记与碎片。内容按栏目入柜，保留 CC 边界说明。
-design_system:
-  - term: Dreamers
-    description: 白日梦
-  - term: 5K
-    description: 编号
-  - term: Petrifaction
-    description: 石化
+body_text: 这里收录了技术笔记、随笔、梦和游记。

@@ -5,6 +5,7 @@ title: 闽，浙
 excerpt: 厦门，泉州，宁波
 date: 2026-08-21
 section: travel
+provinces: [福建, 浙江]
 status: draft
 reading: 1 min
 tags: [旅行]

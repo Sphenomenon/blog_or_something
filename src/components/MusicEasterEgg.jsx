@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useMemo, useState } from "react";
 import { music } from "../data/yaml-loader.js";
 
@@ -105,7 +107,6 @@ export function MusicEasterEgg({ variant = "full", isHomeReady = true }) {
         onClick={() => setIsExpanded((current) => !current)}
       >
         <span className="music-easter-egg__icon" aria-hidden="true">♪</span>
-        <span className="music-easter-egg__kicker">HIDDEN TRACK</span>
         <span className="music-easter-egg__title">{music.title}</span>
       </button>
 
@@ -118,7 +119,6 @@ export function MusicEasterEgg({ variant = "full", isHomeReady = true }) {
         inert={!isExpanded}
       >
         <div className="music-easter-egg__panel-copy">
-          <p className="music-easter-egg__label">{music.provider}</p>
           <h2>{music.title}</h2>
           <p>{music.description}</p>
           {availability.copy ? (

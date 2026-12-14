@@ -1,11 +1,10 @@
 import { SharedText } from "../components/SharedText.jsx";
-import { DecorativeAccent } from "../components/DecorativeAccent.jsx";
-import { about } from "../data/yaml-loader.js";
+import Link from "next/link";
+import { about, greeting } from "../data/yaml-loader.js";
 
 export function AboutView() {
   return (
     <section className="page-panel page-panel--about about-panel" aria-labelledby="about-title">
-      <p className="hero-code"><SharedText>{about.code_header}</SharedText></p>
       <div className="page-panel-header page-panel-header--stacked">
         <div>
           <h1 id="about-title"><SharedText>{about.page_title}</SharedText></h1>
@@ -13,15 +12,8 @@ export function AboutView() {
         </div>
       </div>
       <p><SharedText>{about.body_text}</SharedText></p>
-      <dl>
-        {about.design_system.map((entry, i) => (
-          <div key={i}>
-            <dt>{entry.term}</dt>
-            <dd>{entry.description}</dd>
-          </div>
-        ))}
-      </dl>
-      <DecorativeAccent id="about-endpoint" />
+      <p><SharedText>{greeting.panels[0].body}</SharedText></p>
+      <p><Link href="/posts/why" prefetch={false}>为何会有这坨网站</Link></p>
       <div className="about-cc-note">
         <p><SharedText>
           视觉素材遵守

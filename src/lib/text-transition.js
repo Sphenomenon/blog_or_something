@@ -12,6 +12,8 @@ export function invalidateTextTransition(frame) {
 }
 
 function getCandidates(frame) {
+  // Travel shares the complete title and province shape, not individual letters.
+  if (frame.querySelector(".travel, .article-layout--travel")) return [];
   let candidates = candidateCache.get(frame);
   if (!candidates) {
     const priorities = new Map();
@@ -94,7 +96,8 @@ export function prepareTextTransition(frame, { remember = true, transition = fal
     let bestScore = Infinity;
     for (const glyph of previousByText.get(text) ?? []) {
       if (used.has(glyph.name)) continue;
-      const score = (word && glyph.word === word && glyph.offset === offset ? 0 : 10000) + Math.hypot(glyph.x - bounds.x, glyph.y - bounds.y);
+      if (glyph.word !== word || glyph.offset !== offset) continue;
+      const score = Math.hypot(glyph.x - bounds.x, glyph.y - bounds.y);
       if (score < bestScore) { matched = glyph; bestScore = score; }
     }
     if (matchOnly && !matched) continue;

@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
 
 function CopyButton({ text, label, onUnavailable }) {
@@ -36,7 +38,7 @@ function CopyButton({ text, label, onUnavailable }) {
   return (
     <span className="article-copy-action">
       <button type="button" className="article-copy-button" onClick={handleCopy} aria-label={label}>
-        {state === "copied" ? "已复制 ✓" : label}
+        {state === "copied" ? "已复制" : label}
       </button>
       <span className={state === "unavailable" ? "article-copy-hint" : "sr-only"} role="status">
         {state === "copied" ? `${label}成功` : state === "unavailable" ? "未能复制，请手动复制选中的内容。" : ""}
@@ -87,7 +89,7 @@ export function ArticleEndnote({ post }) {
 
   return (
     <footer className="article-endnote" data-testid="article-endnote" data-article-reading-end>
-      <span className="article-endnote__label">正文完 <span aria-hidden="true">/ END OF ENTRY</span></span>
+      <span className="article-endnote__label">正文完</span>
       <CopyButton text={url} label="复制文章链接" onUnavailable={() => {
         setShowManualLink(true);
         inputRef.current?.focus({ preventScroll: true });

@@ -11,7 +11,7 @@ const EVIDENCE_ROOT = path.join(PROJECT_ROOT, ".sisyphus/evidence/article-media"
 
 export function getArticleImageFixtureRuntime(mode) {
   if (mode !== "verification") {
-    throw new Error("Article image fixtures are available only in Vite verification mode");
+    throw new Error("Article image fixtures are available only in verification mode");
   }
 
   return Object.freeze({

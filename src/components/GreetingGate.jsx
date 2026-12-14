@@ -97,14 +97,13 @@ export function GreetingGate({ onEnterHome }) {
       aria-labelledby="greeting-title"
       tabIndex={0}
       autoFocus
-      style={{ "--greeting-background": "url(/images/optimized/greeting.webp)" }}
+      style={{ "--greeting-background": `url("/images/optimized/${greeting.greeting_background.replace(/\.(png|jpe?g)$/i, ".webp")}")` }}
       onKeyDown={handleKeyDown}
       onWheel={handleWheel}
     >
       <div className="greeting-gate__backdrop" aria-hidden="true" />
 
       <div className="greeting-gate__panel" data-testid="greeting-gate-panel" data-active-index={activeIndex} data-revealed-count={revealedCount}>
-        <p className="greeting-gate__kicker">{greeting.greeting_kicker}</p>
         <h1 id="greeting-title">{greeting.greeting_title}</h1>
 
         <div className="greeting-gate__sequence" aria-label="欢迎面板内容" aria-live="polite">
@@ -123,9 +122,6 @@ export function GreetingGate({ onEnterHome }) {
                 aria-hidden={isRevealed ? "false" : "true"}
                 className="greeting-gate__entry"
               >
-                <div className="greeting-gate__entry-marker" aria-hidden="true">
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                </div>
                 <div className="greeting-gate__entry-copy">
                   {panel.avatar && (
                     <div className="greeting-gate__avatar">
@@ -140,20 +136,6 @@ export function GreetingGate({ onEnterHome }) {
           })}
         </div>
 
-        <div className="greeting-gate__steps" aria-label="欢迎面板切换">
-          {greeting.panels.map((panel, index) => (
-            <span
-              key={panel.id}
-              className={[
-                index < revealedCount ? "is-revealed" : "",
-                index === activeIndex ? "is-active" : ""
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              aria-hidden="true"
-            />
-          ))}
-        </div>
 
         <div className="greeting-gate__controls" aria-label="欢迎操作">
           <button
@@ -162,7 +144,7 @@ export function GreetingGate({ onEnterHome }) {
             onClick={() => stepPanel(-1)}
             disabled={activeIndex === 0}
           >
-            Previous
+            上一段
           </button>
           <button
             type="button"
@@ -170,7 +152,7 @@ export function GreetingGate({ onEnterHome }) {
             onClick={() => stepPanel(1)}
             disabled={isFinalPanel}
           >
-            Next
+            下一段
           </button>
           <button
             type="button"
@@ -178,7 +160,7 @@ export function GreetingGate({ onEnterHome }) {
             className="greeting-gate__enter"
             onClick={() => enterHomeRef.current()}
           >
-            Enter Home
+            进入博客
           </button>
         </div>
       </div>

@@ -29,6 +29,12 @@ Field rules:
 3. `sections` is optional. When present, it must be an array literal such as `[前言, 结构层]`.
 4. If `sections` is omitted, the runtime uses `[正文]`.
 
+## Travel map
+
+For a travel story, use `provinces: [福建, 浙江]` to include one article in both province lists. For a general trip index, use `visited: [四川, 重庆]` to mark visits without counting the index as a story for each province. Both fields are optional. Use the short names in the CMS. The section keeps its existing visibility and date order.
+
+The site generator projects the 34 provincial features from [china-map-geojson](https://github.com/twobin/china-map-geojson) with [d3-geo](https://github.com/d3/d3-geo). The label anchors come from [Polylabel](https://github.com/mapbox/polylabel). All three packages run only at build time.
+
 ## Section registry
 
 Section labels, order, themes, intro copy, and background asset paths live in `src/data/sections.js`. That file is the source of truth for section metadata and the canonical slug list above.

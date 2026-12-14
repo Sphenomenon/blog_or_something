@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { registerMediaTest } from "./register-media-test.mjs";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const EVIDENCE_PATH = path.join(PROJECT_ROOT, ".sisyphus/evidence/article-media/sources/report.json");
@@ -44,15 +44,8 @@ const manifest = {
 };
 
 await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-const previousManifestPath = process.env.ARTICLE_IMAGE_MANIFEST_PATH;
-process.env.ARTICLE_IMAGE_MANIFEST_PATH = manifestPath;
+const unregister = await registerMediaTest(temporaryRoot, manifestPath);
 
-const vite = await createServer({
-  appType: "custom",
-  logLevel: "silent",
-  mode: "verification",
-  server: { middlewareMode: true }
-});
 
 function imageNode(source, sourceType, mode, line, alt) {
   return {
@@ -77,8 +70,8 @@ try {
     ARTICLE_IMAGE_STANDARD_SIZES,
     ARTICLE_IMAGE_WIDE_SIZES,
     resolveArticleImage
-  } = await vite.ssrLoadModule("/src/article-image-resolver.js");
-  const { ArticleMediaFigure } = await vite.ssrLoadModule("/src/components/ArticleMedia.jsx");
+  } = await import("../src/article-image-resolver.js");
+  const { ArticleMediaFigure } = await import("../src/components/ArticleMedia.jsx");
 
   const cases = [
     { name: "standard", mode: "standard", source: localSources.standard, sizes: ARTICLE_IMAGE_STANDARD_SIZES, order: 1 },
@@ -162,7 +155,7 @@ try {
   const report = {
     command: "npm run verify:article-media-sources",
     passed: true,
-    manifestPathMode: "ARTICLE_IMAGE_MANIFEST_PATH with Vite verification mode",
+    manifestPathMode: "Isolated JSX test manifest",
     sizes: {
       standard: ARTICLE_IMAGE_STANDARD_SIZES,
       wide: ARTICLE_IMAGE_WIDE_SIZES,
@@ -189,8 +182,6 @@ try {
   await writeFile(EVIDENCE_PATH, `${JSON.stringify(report, null, 2)}\n`, "utf8");
   console.log("PASS article media source resolution (4 local modes, remote boundary, missing-local diagnostic)");
 } finally {
-  await vite.close();
-  if (previousManifestPath === undefined) delete process.env.ARTICLE_IMAGE_MANIFEST_PATH;
-  else process.env.ARTICLE_IMAGE_MANIFEST_PATH = previousManifestPath;
+  unregister();
   await rm(temporaryRoot, { recursive: true, force: true });
 }

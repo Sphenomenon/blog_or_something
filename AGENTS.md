@@ -6,15 +6,14 @@
 
 ## OVERVIEW
 
-Nocturne Archive uses Next.js App Router + React 19, static export, source-controlled Markdown/YAML content, Sveltia CMS, Cloudflare Pages OAuth functions, and custom verification scripts. Vite remains only for isolated article-media verification harnesses. There is no TypeScript, conventional test runner, or lint/format command.
+Nocturne Archive uses Next.js App Router + React 19, static export, source-controlled Markdown/YAML content, Sveltia CMS, Cloudflare Pages OAuth functions, and custom verification scripts. Article-media browser checks use a separate Next.js app under scripts/media-app/. There is no TypeScript, conventional test runner, or lint/format command.
 
 ## STRUCTURE
 
 ```text
 blog/
 ├── app/                         # Next layouts, static routes, metadata, 404
-├── src/App.jsx                  # persistent shell, shared state, Next navigation
-├── src/BlogRoute.jsx            # route interpretation + view composition
+├── src/components/SiteShell.jsx # persistent layout, shared state, route transitions
 ├── src/content/                 # CMS/source content; see nested AGENTS.md
 ├── src/data/                    # custom Markdown/YAML loaders and facades
 ├── src/features/food-map/       # food-map contracts, projections, AMap adapter
@@ -32,7 +31,7 @@ blog/
 
 | Task | Location | Notes |
 |---|---|---|
-| Add/route a page | `app/[...path]/page.jsx`, `src/BlogRoute.jsx`, `src/views/` | Enumerate static routes with `generateStaticParams`; preserve content validation. |
+| Add/route a page | `app/**/page.jsx`, `src/views/` | Enumerate static routes with `generateStaticParams`; preserve content validation. |
 | Edit post/section/site copy | `src/content/`, `src/data/` | Markdown/YAML loaded through custom code, not Astro collections. |
 | Food map schema/UI/API | `src/features/food-map/`, `src/views/FoodMapView.jsx`, `src/content/food-places/` | Privacy projection and AMap fallback are contractual. |
 | Shared text transitions | `src/components/SharedText.jsx`, `TextRouteFrame.jsx`, `src/lib/text-transition.js` | Visible glyph budget, word-aware matching, native View Transition, reduced-motion fallback. |
@@ -45,9 +44,9 @@ blog/
 
 | Symbol | Type | Location | Role |
 |---|---|---|---|
-| `App` | React component | `src/App.jsx` | Persistent state, music, header; Next-integrated History API updates bundled views without route fetches. |
-| `BlogRoute` | React component | `src/BlogRoute.jsx` | Composes route-specific views inside a native ViewTransition boundary. |
-| `parseRoute` | function | `src/App.jsx` | Maps `/`, `/archive`, `/about`, `/food-map`, `/posts/:slug`, `/sections/:slug`. |
+| `SiteShell` | React component | `src/components/SiteShell.jsx` | Persistent header, player, shared state, route transition boundary. |
+| `ArticleView` | Server Component | `src/views/ArticleView.jsx` | Builds Markdown content and passes rendered children to ArticleReader. |
+| `TravelSection` | Client Component | `src/views/TravelSection.jsx` | Selects a province and filters travel summaries. |
 | `posts` | data export | `src/data/content.js` | Generated Markdown input, custom frontmatter validation, newest-first sorting. |
 | `sections` / `getSectionBySlug` | data exports | `src/data/sections.js` | YAML section registry + optimized WebP background rewrite. |
 | Site content generator | script | `scripts/generate-site-content.mjs` | Reads Markdown/YAML, validates loaders, exports only projected public food places. |
@@ -64,7 +63,7 @@ blog/
 - CSS is global in `src/styles.css`; use existing `:root` tokens, focus rings, `data-*` state attributes, and BEM-like classes.
 - Route motion uses native React ViewTransition; local interaction uses Framer Motion. Both must respect reduced-motion preferences.
 - `data-testid` selectors are part of verification; avoid renaming/removing without updating scripts.
-- Content tone: bilingual Chinese/English, “Nocturne Archive / 失眠档案馆”, archive/system/nocturne vocabulary.
+- Content tone: Chinese navigation and unobtrusive labels. Preserve original names, technical terms and article text.
 
 ## ANTI-PATTERNS (THIS PROJECT)
 
@@ -81,10 +80,10 @@ blog/
 
 ## UNIQUE STYLES
 
-- Visual system: dark archival surfaces, muted paper text, gold/rust/oxide accents, serif Chinese body type, mono metadata, ledger/noise/diagonal textures.
+- Visual system: dark archival surfaces, muted paper text, gold/oxide accents, serif Chinese body type, continuous backgrounds and unboxed lists.
 - Route staging uses `data-route-kind`, `data-transition-state`, and `data-list-transition-state` on global shells.
 - Section backgrounds are authored as raw filenames but served as `/images/optimized/*.webp`.
-- `TagsView.jsx` exists but is not currently routed by `App.jsx`.
+- `TagsView.jsx` exists but is not currently routed in `app/`.
 
 ## COMMANDS
 
@@ -111,8 +110,8 @@ npm run verify:food-map-browser
 
 - `npm run build` generates and validates content/assets, then uses Next static export into `out/`.
 - `npm run dev` watches content/uploads and refreshes generated input before Next hot reload.
-- Production browser verifiers use `scripts/serve-static.mjs` against `out/`; build first. Vite is reserved for article-media fixture/component checks.
-- All route views and content are bundled. Internal navigation uses native `history.pushState` integrated with Next `usePathname`; `BlogRoute` reads the live path from site context. Do not reintroduce network-dependent route navigation or bulk prefetch for these local views. Server/client title and description share `src/lib/route-metadata.js`.
+- Production browser verifiers use `scripts/serve-static.mjs` against `out/`; build first.
+- App Router owns navigation through `next/link` and `next/navigation`. Keep article Markdown and parsing in Server Components. All static route payloads must be served with the exported HTML. Use `prefetch={false}` for article lists to avoid bulk prefetching.
 - Verification scripts may write `.sisyphus/evidence/` and some run build/local servers; they are not read-only.
 - No `npm test`, `npm run typecheck`, or `npm run lint` exists.
 - `node_modules/`, `.next/`, `out/`, `src/generated/`, optimized images, generated food-map JSON, and `.sisyphus/` artifacts may be present; distinguish source from generated/history.

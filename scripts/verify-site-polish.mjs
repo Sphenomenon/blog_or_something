@@ -108,7 +108,7 @@ try {
     const archiveLink = page.locator(".archive-entry").first();
     if (width === 1440) {
       const href = await archiveLink.getAttribute("href");
-      const [newTab] = await Promise.all([context.waitForEvent("page"), archiveLink.click({ modifiers: ["Control"] })]);
+      const [newTab] = await Promise.all([context.waitForEvent("page"), archiveLink.click({ modifiers: ["ControlOrMeta"] })]);
       await newTab.waitForURL(`${origin}${href}`);
       assert.equal(new URL(page.url()).pathname, "/archive", "Ctrl-click preserves the archive tab");
       await newTab.close();
@@ -167,16 +167,19 @@ try {
       assert.match(await link.getAttribute("rel"), /noopener/);
       assert.equal(await link.locator(".friend-link-domain").innerText(), new URL(await link.getAttribute("href")).hostname.replace(/^www\./, ""));
     }
-    const first = page.locator(".friend-link-card").first();
-    await first.locator("img").evaluate((img) => img.dispatchEvent(new Event("error")));
-    assert.equal(await first.locator("img").count(), 0, "A failed logo is removed, without a broken-image icon");
-    assert.ok((await first.locator(".friend-link-initial").innerText()).length > 0);
+    assert.equal(await page.locator(".friend-link-card img, .friend-link-avatar, .friend-link-arrow").count(), 0);
+    assert.deepEqual(await page.locator(".friend-link-name").allTextContents(), friendLinks.map(({ name }) => name));
     await noOverflow(page, `links-${width}`);
     await page.screenshot({ path: `${evidence}links-${width}.png`, fullPage: true });
 
     if (width === 1440) {
       for (const section of sections.filter((item) => item.slug !== "links")) {
         await page.goto(`${origin}/sections/${section.slug}`);
+        if (section.slug === "travel") {
+          await ready(page, ".travel-atlas");
+          assert.equal(await page.locator(".travel-entries a").count(), sortedPosts.filter((post) => post.section === "travel").length);
+          continue;
+        }
         await ready(page, ".section-hero");
         const count = sortedPosts.filter((post) => post.section === section.slug).length;
         const toggle = page.getByTestId(`section-all-posts-${section.slug}`);
@@ -195,7 +198,7 @@ try {
   }
   assert.deepEqual(pageErrors, [], "No browser runtime errors");
   await writeFile(`${evidence}summary.json`, `${JSON.stringify({ passed: true, widths, measurements, pageErrors }, null, 2)}\n`);
-  console.log("PASS site polish: published entry, monthly archive/year navigation/native links, exact clipboard payloads/denied fallback, body progress, logo fallback, section expansion, 5 viewports");
+  console.log("PASS site polish: published entry, monthly archive/year navigation/native links, exact clipboard payloads/denied fallback, body progress, text-only friend links, section expansion, 5 viewports");
   console.log(`Evidence: ${evidence}`);
 } finally {
   await browser?.close();

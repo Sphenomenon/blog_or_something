@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { registerMediaTest } from "./register-media-test.mjs";
 
 const command = "npm run verify:article-media-render";
 const reportPath = resolve(".sisyphus/evidence/article-media/render/report.json");
@@ -56,6 +56,8 @@ const postTemplate = {
   category: "Verification",
   sections: ["Semantic section"],
   section: "tech",
+  provinces: [],
+  visited: [],
   content: markdown
 };
 
@@ -76,19 +78,12 @@ const fixtureImages = Object.fromEntries(localSources.map((source, sourceIndex) 
 }]));
 
 await writeFile(manifestPath, `${JSON.stringify({ schemaVersion: 1, images: fixtureImages }, null, 2)}\n`, "utf8");
-const previousManifestPath = process.env.ARTICLE_IMAGE_MANIFEST_PATH;
-process.env.ARTICLE_IMAGE_MANIFEST_PATH = manifestPath;
+const unregister = await registerMediaTest(temporaryRoot, manifestPath);
 
-const vite = await createServer({
-  mode: "verification",
-  appType: "custom",
-  logLevel: "silent",
-  server: { middlewareMode: true }
-});
 
 try {
-  const { ArticleView } = await vite.ssrLoadModule("/src/views/ArticleView.jsx");
-  const { getArticleNeighbors, posts } = await vite.ssrLoadModule("/src/data/posts.js");
+  const { ArticleView } = await import("../src/views/ArticleView.jsx");
+  const { getArticleNeighbors, posts } = await import("../src/data/posts.js");
   const relatedPost = posts.find((candidate) => {
     if (candidate.slug === "swjtu-2026-major-group-forecast") {
       return false;
@@ -105,7 +100,7 @@ try {
     slug: relatedPost.slug,
     section: relatedPost.section
   };
-  const html = renderToStaticMarkup(React.createElement(ArticleView, { post, onOpenPost: () => {} }));
+  const html = renderToStaticMarkup(React.createElement(ArticleView, { post }));
   const textStructure = html.replace(/<\/?span\b[^>]*>/g, "");
 
   const count = (pattern) => html.match(pattern)?.length ?? 0;
@@ -118,7 +113,7 @@ try {
   assert.equal(count(/<figure\b/g), 5);
   assert.equal(count(/<figcaption\b/g), 2);
   assert.equal(count(/data-testid="article-media-opener-\d+"/g), 5);
-  assert.equal(count(/<button\b[^>]*type="button"[^>]*aria-label="Open image: /g), 5);
+  assert.equal(count(/<button\b[^>]*type="button"[^>]*aria-label="查看图片，/g), 5);
   assert.equal(count(/<section\b[^>]*data-testid="article-media-gallery-1"/g), 1);
   assert.equal(count(/<ul\b[^>]*class="article-gallery__list"/g), 1);
   assert.equal(count(/<li\b[^>]*data-testid="article-media-gallery-1-item-[12]"/g), 2);
@@ -142,7 +137,7 @@ try {
   assert.ok(html.includes('id="article-media-1"'));
   assert.ok(html.includes('id="article-media-5"'));
   assert.ok(html.includes('id="article-gallery-1"'));
-  assert.ok(html.includes('aria-label="Image gallery 1"'));
+  assert.ok(html.includes('aria-label="图集 1"'));
   assert.ok(html.includes('data-gallery-id="article-gallery-1"'));
   assert.ok(html.includes('data-gallery-index="1"'));
   assert.ok(html.includes('data-gallery-index="2"'));
@@ -153,7 +148,7 @@ try {
   assert.ok(html.includes('data-media-source-type="remote"'));
 
   assert.ok(html.includes('alt="Exact &lt;alt&gt; &amp; text"'));
-  assert.ok(html.includes('aria-label="Open image: Exact &lt;alt&gt; &amp; text"'));
+  assert.ok(html.includes('aria-label="查看图片，Exact &lt;alt&gt; &amp; text"'));
   assert.ok(html.includes("<figcaption>Plain &lt;caption&gt; &amp; text</figcaption>"));
   assert.equal(html.includes("<figcaption>Panorama alt</figcaption>"), false);
   assert.equal(html.includes("<figcaption>Gallery second</figcaption>"), false);
@@ -172,8 +167,11 @@ try {
   assert.ok(html.includes('data-testid="toc-1"'));
   assert.ok(html.includes('data-testid="article-prev"'));
   assert.ok(html.includes('data-testid="article-next"'));
-  assert.ok(/data-testid="article-related-[^"]+"/.test(html));
-  assert.ok(/data-testid="article-related-panel-[^"]+"/.test(html));
+  const neighbors = getArticleNeighbors(post.slug, post.section);
+  for (const entry of [neighbors.previous, neighbors.next]) {
+    assert.equal(html.split(`href="/posts/${entry.slug}"`).length - 1, 1, "Each adjacent article is linked exactly once");
+  }
+  assert.equal(html.includes("article-related-"), false);
   assert.ok(html.includes('data-testid="article-comments-container"'));
   assert.ok(textStructure.includes("<blockquote>Quoted text</blockquote>"));
   assert.ok(textStructure.includes("<ul><li>unordered one</li><li>unordered two</li></ul>"));
@@ -182,8 +180,7 @@ try {
   assert.equal(html.includes('data-testid="article-media-errors"'), false);
 
   const imageFreeHtml = renderToStaticMarkup(React.createElement(ArticleView, {
-    post: { ...post, content: "## Image-free section\n\nOrdinary image-free article." },
-    onOpenPost: () => {}
+    post: { ...post, content: "## Image-free section\n\nOrdinary image-free article." }
   }));
   assert.equal(/data-testid="article-media-(?:standard|wide|panorama|gallery|opener)-/.test(imageFreeHtml), false);
   assert.ok(imageFreeHtml.includes('data-testid="article-media-dialog"'));
@@ -191,8 +188,7 @@ try {
   assert.equal(imageFreeHtml.includes('data-testid="article-media-errors"'), false);
 
   const malformedHtml = renderToStaticMarkup(React.createElement(ArticleView, {
-    post: { ...post, content: "Before <script>alert(1)</script> ![Unsafe](/images/uploads/unsafe.jpg) after." },
-    onOpenPost: () => {}
+    post: { ...post, content: "Before <script>alert(1)</script> ![Unsafe](/images/uploads/unsafe.jpg) after." }
   }));
   assert.ok(malformedHtml.includes('data-testid="article-media-errors"'));
   assert.ok(malformedHtml.includes("ARTICLE_MEDIA_INLINE_IMAGE"));
@@ -219,8 +215,6 @@ try {
   await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   console.log("PASS article-media semantic render verification (5 figures, 1 gallery, 5 named openers)");
 } finally {
-  await vite.close();
-  if (previousManifestPath === undefined) delete process.env.ARTICLE_IMAGE_MANIFEST_PATH;
-  else process.env.ARTICLE_IMAGE_MANIFEST_PATH = previousManifestPath;
+  unregister();
   await rm(temporaryRoot, { recursive: true, force: true });
 }

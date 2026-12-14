@@ -5,6 +5,7 @@ title: 皖
 excerpt: 安徽与阜阳
 date: 2026-07-17
 section: travel
+provinces: [安徽]
 status: draft
 reading: 4min
 tags:

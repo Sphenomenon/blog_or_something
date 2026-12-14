@@ -175,39 +175,28 @@ async function scanDist() {
 }
 
 async function inspectProductionCollections() {
-  const server = await import("vite").then(({ createServer }) => createServer({
-    root: PROJECT_ROOT,
-    configFile: path.join(PROJECT_ROOT, "vite.config.js"),
-    mode: "production",
-    appType: "custom",
-    server: { middlewareMode: true },
-    logLevel: "error"
-  }));
-  try {
-    const module = await server.ssrLoadModule("/src/data/posts.js");
-    const serialized = JSON.stringify(module.posts);
-    assert.equal(serialized.includes(ARTICLE_IMAGE_FIXTURE_TITLE), false);
-    assert.equal(serialized.includes(ARTICLE_IMAGE_FIXTURE_MARKER), false);
-    assert.equal(module.posts.some((post) => post.slug === "__verify__-article-images"), false);
+  const module = await import("../src/data/posts.js");
+  const serialized = JSON.stringify(module.posts);
+  assert.equal(serialized.includes(ARTICLE_IMAGE_FIXTURE_TITLE), false);
+  assert.equal(serialized.includes(ARTICLE_IMAGE_FIXTURE_MARKER), false);
+  assert.equal(module.posts.some((post) => post.slug === "__verify__-article-images"), false);
 
-    const neighborReferences = module.posts.flatMap((post) => {
-      const neighbors = module.getArticleNeighbors(post.slug, post.section);
-      return [neighbors.previous?.slug, neighbors.next?.slug].filter(Boolean);
-    });
-    assert.equal(neighborReferences.includes("__verify__-article-images"), false);
-    assert.equal(Object.keys(module.getTagCounts()).some((tag) => /verification|article-media/i.test(tag)), false);
+  const neighborReferences = module.posts.flatMap((post) => {
+    const neighbors = module.getArticleNeighbors(post.slug, post.section);
+    return [neighbors.previous?.slug, neighbors.next?.slug].filter(Boolean);
+  });
+  assert.equal(neighborReferences.includes("__verify__-article-images"), false);
+  assert.equal(Object.keys(module.getTagCounts()).some((tag) => /verification|article-media/i.test(tag)), false);
 
-    return {
-      postCount: module.posts.length,
-      slugs: module.posts.map((post) => post.slug),
-      archiveYears: module.getArchiveYears(),
-      fixtureSlugPresent: false,
-      fixtureNeighborPresent: false,
-      fixtureFilterTagPresent: false
-    };
-  } finally {
-    await server.close();
-  }
+  return {
+    postCount: module.posts.length,
+    slugs: module.posts.map((post) => post.slug),
+    archiveYears: module.getArchiveYears(),
+    fixtureSlugPresent: false,
+    fixtureNeighborPresent: false,
+    fixtureFilterTagPresent: false
+  };
+
 }
 
 async function inspectPreview() {
@@ -218,12 +207,11 @@ async function inspectPreview() {
   try {
     server = await preview({
       root: PROJECT_ROOT,
-      configFile: path.join(PROJECT_ROOT, "vite.config.js"),
       preview: { host: "127.0.0.1", port: 0, strictPort: false },
       logLevel: "error"
     });
     const address = server.httpServer.address();
-    assert.ok(address && typeof address === "object", "Vite preview did not expose a TCP address");
+    assert.ok(address && typeof address === "object", "Static preview did not expose a TCP address");
     const baseUrl = `http://127.0.0.1:${address.port}`;
     browser = await chromium.launch({ headless: true });
     context = await browser.newContext({ viewport: { width: 1024, height: 768 }, serviceWorkers: "block" });

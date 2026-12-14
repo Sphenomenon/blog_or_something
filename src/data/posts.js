@@ -19,3 +19,6 @@ export function getTagCounts() {
     return acc;
   }, {});
 }
+
+// Keep Markdown and the parser out of client-side lists.
+export const postSummaries = posts.map(({ content, sections, ...summary }) => summary);

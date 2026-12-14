@@ -1,4 +1,4 @@
-# 失眠档案馆 / Nocturne Archive
+# 失眠档案馆
 
 Next.js App Router + React 静态博客。文章和配置继续保存在 Markdown/YAML，Sveltia CMS、Cloudflare Pages OAuth、美食地图和图片生成流程沿用现有约定。
 
@@ -38,9 +38,13 @@ Vercel 使用 Next 构建入口；配置保留 admin 路径映射，不再将所
 
 ## 页面转场
 
-各页面使用同一套文字参与层，覆盖标题、摘要、正文文本和地点名称。Torph 负责基础文字分段，React 原生 ViewTransition 负责页面切换快照与移动；相同词组优先，重复字结合距离配对，随后浮现其他内容。
+普通页面用 Torph 分段，由 React ViewTransition 处理跨页快照。相同词组按距离配对，其余内容淡入。
 
-页面内容已随客户端打包。站内切换使用 Next 支持的原生 History API，与 `usePathname` 同步，直接渲染本地视图；无需等待路由数据或后台预取。刷新、直接访问和新标签页继续使用 Next 导出的独立页面。浏览器标题和描述使用与静态页面相同的元数据来源，前进/后退及音乐播放器保持连续。
+站内链接由 Next.js App Router 处理。页面从静态导出的路由数据按需加载，发布时保留 `out/` 里的 HTML、JS 和 TXT 文件。根布局常驻，搜索条件和音乐播放器跨页保留。文章在构建时解析 Markdown，首页、归档和栏目只接收文章摘要。
+
+`app/posts/[slug]/page.jsx` 生成文章页，`app/sections/[slug]/page.jsx` 生成通用栏目，`app/sections/travel/page.jsx` 单独处理游记。游记可填写 `provinces: [福建, 浙江]`，足迹清单用 `visited: [四川, 重庆]` 标记到访。点选省市后，地址中的 `province` 参数可用于分享筛选结果。
+
+游记使用完整篇名与省界做共享元素。构建时通过 china-map-geojson、d3-geo 和 polylabel 生成省界、包围盒和省名位置。正文只接收对应地区的几何数据。选省后进入跨省游记，左下角保留所选省份。直接打开跨省文章会保留联合轮廓。点击轮廓可返回地图。
 
 桌面最多采样 80 个可见文字元素，手机最多 48 个；目标页只为配对成功的字创建独立快照，其余内容跟随整页渐显。移动和字号变化使用位移与缩放，避免逐帧改变宽高。长段落只拆分参与动画的前缀，保留剩余正文为普通文本。
 
@@ -60,8 +64,9 @@ npm run verify:food-map-browser
 npm run verify:article-media
 npm run verify:decorative-accents
 npm run verify:visual
+node scripts/verify-travel-map.mjs
 ```
 
-生产浏览器检查实际的 Next 静态产物，包括共享文字动画、快速切换、历史导航、音乐持久性、无障碍交互和公开数据。`verify:visual` 汇总阅读、站点交互、装饰素材与文字转场检查，按当前内容运行，无需另外启动预览服务。Vite 仅用于隔离的文章媒体测试夹具，保留现有图片渲染、布局、灯箱与资源合同检查。
+构建后运行 `npm run verify:visual`，检查首页、文章阅读、游记地图的双向转场、页面背景和文字转场。`npm run verify:article-media` 会另外构建 `scripts/media-app/` 下的 Next.js 测试站，验证图片排版、灯箱和生产包隔离。使用 `npm run dev:verification` 可在本机 4174 端口查看测试页面。
 
 外部字体在页面初始化后异步加载，网络不可用时沿用系统字体。`verify:startup` 覆盖字体请求挂起、失败及成功三种情况，检查桌面和手机的欢迎页按钮、背景和导航。

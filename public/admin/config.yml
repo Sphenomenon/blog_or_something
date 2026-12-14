@@ -29,6 +29,13 @@ collections:
       - { name: reading, label: Reading Time, widget: string }
       - { name: tags, label: Tags, widget: list, field: { name: tag, label: Tag, widget: string } }
       - { name: category, label: Category, widget: string, required: false }
+      - name: provinces
+        label: 游记涉及的省市
+        widget: select
+        multiple: true
+        required: false
+        options: &province_names [北京, 天津, 河北, 山西, 内蒙古, 辽宁, 吉林, 黑龙江, 上海, 江苏, 浙江, 安徽, 福建, 江西, 山东, 河南, 湖北, 湖南, 广东, 广西, 海南, 重庆, 四川, 贵州, 云南, 西藏, 陕西, 甘肃, 青海, 宁夏, 新疆, 台湾, 香港, 澳门]
+      - { name: visited, label: 足迹清单（仅标记到访）, widget: select, multiple: true, required: false, options: *province_names }
       - { name: sections, label: Sections, widget: list, field: { name: section, label: Section, widget: string }, required: false }
       - { name: body, label: Body (纯文本), widget: text, hint: "图片请上传至 /images/uploads/，语法见 src/content/README.md（![alt](/images/uploads/…)\n:::image wide|panorama，:::gallery）。inline 图片不支持，每张图需独占一行或位于 directive 内。" }
 
@@ -103,7 +110,6 @@ collections:
       - { name: background, label: "背景图", widget: string }
       - { name: order, label: "排序", widget: number }
       - { name: theme, label: "主题", widget: string }
-      - { name: navKicker, label: "导航标识", widget: string }
 
   - name: "site_config"
     label: "站点配置"
@@ -117,28 +123,15 @@ collections:
           - { name: site_description, label: "站点描述", widget: text }
           # brand
           - { name: brand_name, label: "品牌名", widget: string }
-          - { name: brand_kicker, label: "品牌副标题", widget: string }
           # header
-          - { name: header_subtitle, label: "页头副标题", widget: string }
           - { name: search_label, label: "搜索标签", widget: string }
           - { name: search_placeholder, label: "搜索占位符", widget: string }
           - { name: nav_archive_label, label: "导航归档标签", widget: string }
           - { name: nav_about_label, label: "导航关于标签", widget: string }
           # home page
-          - { name: home_hero_marker, label: "首页英雄标记", widget: string }
-          - { name: home_hero_code, label: "首页英雄代码", widget: string }
-          - { name: home_hero_title, label: "首页英雄标题", widget: string }
-          - { name: home_hero_body, label: "首页英雄正文", widget: text }
-          - { name: home_sidebar_categories_label, label: "首页侧边栏分类标签", widget: string }
-          - { name: home_sidebar_terminal_label, label: "首页侧边栏终端标签", widget: string }
-          - { name: home_sidebar_status, label: "首页侧边栏状态", widget: string }
-          - { name: home_sidebar_sync, label: "首页侧边栏同步", widget: string }
-          - { name: home_sidebar_integrity, label: "首页侧边栏完整性", widget: string }
-          - { name: home_grid_title, label: "首页网格标题", widget: string }
+          - { name: home_hero_title, label: "首页标题", widget: string }
           # archive page
-          - { name: archive_code_header, label: "归档代码头", widget: string }
           - { name: archive_page_title, label: "归档页标题", widget: string }
-          - { name: archive_lead_text, label: "归档引导文本", widget: text }
           # error page
           - { name: error_404_title, label: "404标题", widget: string }
           - { name: error_404_body, label: "404正文", widget: text }
@@ -152,7 +145,6 @@ collections:
         file: "src/content/greeting.yaml"
         fields:
           - { name: greeting_title, label: "问候标题", widget: string }
-          - { name: greeting_kicker, label: "问候标识", widget: string }
           - { name: greeting_background, label: "问候背景图", widget: string }
           - name: panels
             label: "面板"
@@ -170,16 +162,9 @@ collections:
         label: "关于"
         file: "src/content/about.yaml"
         fields:
-          - { name: code_header, label: "代码头", widget: string }
           - { name: page_title, label: "页面标题", widget: string }
           - { name: lead_text, label: "引导文本", widget: text }
           - { name: body_text, label: "正文", widget: text }
-          - name: design_system
-            label: "设计系统"
-            widget: list
-            fields:
-              - { name: term, label: "术语", widget: string }
-              - { name: description, label: "描述", widget: string }
 
   - name: "music_config"
     label: "音乐配置"
@@ -208,5 +193,5 @@ collections:
             fields:
               - { name: name, label: "名称", widget: string }
               - { name: url, label: "URL", widget: string }
-              - { name: logo, label: "Logo 路径", widget: string }
+              - { name: logo, label: "旧版图标（已停用）", widget: string, required: false }
               - { name: description, label: "简介", widget: text }

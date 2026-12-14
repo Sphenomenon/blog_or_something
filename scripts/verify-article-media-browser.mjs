@@ -5,14 +5,13 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { createServer } from "vite";
+import { createMediaServer } from "./media-server.mjs";
 
 import {
   ARTICLE_IMAGE_FIXTURE_MARKER,
   ARTICLE_IMAGE_FIXTURE_TITLE,
   ARTICLE_IMAGE_REMOTE_URL
 } from "./article-image-fixture-config.mjs";
-import { prepareArticleMediaVerificationRuntime } from "./prepare-article-media-verification.mjs";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const FIXTURE_ROOT = path.join(PROJECT_ROOT, "scripts/fixtures/article-images");
@@ -86,13 +85,16 @@ function captureRuntimeSignals(page, signals) {
       signals.consoleEntries.push({ type, text });
     }
   });
+  const successfulProbes = new WeakSet();
   page.on("requestfailed", (request) => {
+    if (successfulProbes.has(request) && request.failure()?.errorText === "net::ERR_ABORTED") return;
     const url = new URL(request.url());
     if (url.hostname !== "identity.netlify.com" && !signals.network.unexpectedPublic.includes(request.url())) {
       signals.failedRequests.push({ url: request.url(), error: request.failure()?.errorText ?? null });
     }
   });
   page.on("response", (response) => {
+    if (response.request().method() === "HEAD" && response.ok()) successfulProbes.add(response.request());
     const url = new URL(response.url());
     if (url.origin === new URL(page.url() || "http://127.0.0.1").origin && url.pathname.startsWith("/images/optimized/articles/")) {
       signals.localImageResponses.push({ url: response.url(), status: response.status() });
@@ -431,7 +433,7 @@ function assertPageContract(contract) {
     paragraphFigures: 0,
     paragraphMedia: 0
   });
-  assert.ok(contract.structure.openerNames.every((name) => name?.startsWith("Open image: ")), `${width}: opener accessible names missing`);
+  assert.ok(contract.structure.openerNames.every((name) => name?.startsWith("查看图片，")), `${width}: opener accessible names missing`);
   assert.equal(contract.preDialog.enlargedImageCount, 0, `${width}: enlarged image rendered before open`);
 
   for (const image of contract.sources.localImages) {
@@ -492,7 +494,7 @@ function assertVerificationArticleFrame(contract) {
     assert.equal(contract.layout.gridTemplateColumns.split(" ").length, 1, `${width}: verification layout must collapse to one column`);
     assert.ok(article.width >= shell.width * 0.9, `${width}: verification article collapsed below the content width (${article.width}px of ${shell.width}px)`);
     assert.ok(closeEnough(article.left, shell.left, 2), `${width}: verification article is not aligned to the content shell`);
-    assert.ok(rightRail.top >= article.bottom - 2, `${width}: verification TOC must follow the article in the single-column layout`);
+    assert.equal(rightRail.width, 0, `${width}: the desktop TOC is hidden in the single-column layout`);
     return;
   }
 
@@ -657,22 +659,22 @@ async function exerciseDialogAndPersistence(page, baseUrl, viewport, signals) {
   assert.equal(gallerySources.length, 2);
   await page.getByTestId("article-media-opener-5").click();
   state = await waitForDialogImage(page, gallerySources[0]);
-  assert.equal(state.status, "Image 1 of 2");
+  assert.equal(state.status, "1 / 2");
   const next = page.getByTestId("article-media-dialog-next");
   await next.focus();
   await next.click();
   state = await waitForDialogImage(page, gallerySources[1]);
-  assert.equal(state.status, "Image 2 of 2");
+  assert.equal(state.status, "2 / 2");
   assert.equal(state.activeTestId, "article-media-dialog-next");
   await page.keyboard.press("ArrowRight");
   state = await waitForDialogImage(page, gallerySources[0]);
-  assert.equal(state.status, "Image 1 of 2");
+  assert.equal(state.status, "1 / 2");
   assert.equal(state.activeTestId, "article-media-dialog-next");
   const previous = page.getByTestId("article-media-dialog-previous");
   await previous.focus();
   await previous.click();
   state = await waitForDialogImage(page, gallerySources[1]);
-  assert.equal(state.status, "Image 2 of 2");
+  assert.equal(state.status, "2 / 2");
   assert.equal(state.activeTestId, "article-media-dialog-previous");
 
   if (viewport.width === 375 || viewport.width === 1440) {
@@ -776,19 +778,13 @@ async function runReducedMotionViewport(browser, baseUrl, viewport) {
   }
 }
 
-const { inventory, generation } = await prepareArticleMediaVerificationRuntime();
 await mkdir(EVIDENCE_ROOT, { recursive: true });
 let server;
 let browser;
 
 try {
-  server = await createServer({
-    root: PROJECT_ROOT,
-    configFile: path.join(PROJECT_ROOT, "vite.config.js"),
-    mode: "verification",
-    logLevel: "error",
-    server: { host: "127.0.0.1", port: 0, strictPort: false }
-  });
+  server = await createMediaServer();
+  const { inventory, generation } = server;
   await server.listen();
   const address = server.httpServer.address();
   const baseUrl = `http://127.0.0.1:${address.port}`;

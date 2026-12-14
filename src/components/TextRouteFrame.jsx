@@ -1,13 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
-import { AnimatePresence } from "framer-motion";
 import { invalidateTextTransition, prepareTextTransition } from "../lib/text-transition.js";
 
-export function TextRouteFrame({ children, greeting, resetScroll, completeNavigation }) {
+export function TextRouteFrame({ children, greeting, pathname }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const frame = ref.current;
-    if (resetScroll) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-    completeNavigation();
+    invalidateTextTransition(frame);
+    if (!window.location.hash) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     prepareTextTransition(frame, { transition: true });
     let request = null;
     const refresh = () => {
@@ -48,11 +47,11 @@ export function TextRouteFrame({ children, greeting, resetScroll, completeNaviga
       observer.disconnect();
       contentObserver.disconnect();
     };
-  }, []);
+  }, [pathname, greeting]);
 
   return (
       <div ref={ref} className={`route-frame route-transition-frame${greeting ? " route-frame--greeting" : ""}`} data-entry-motion="text">
-        <AnimatePresence initial={greeting}><>{children}</></AnimatePresence>
+        {children}
       </div>
   );
 }

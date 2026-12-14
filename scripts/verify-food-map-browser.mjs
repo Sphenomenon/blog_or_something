@@ -215,7 +215,6 @@ async function startServer(options = {}) {
   else process.env.VITE_AMAP_KEY = options.amapKey;
   const server = await createServer({
     root: resolve("."),
-    configFile: resolve("vite.config.js"),
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0, strictPort: false }
   });
@@ -534,7 +533,7 @@ async function runLayoutScenarios(browser, baseUrl) {
         return {
           workspace: rect(".food-map-layout"), map: rect(".food-map-map-shell--amap"),
           canvas: rect(".food-map-amap-canvas"), list: rect(".food-map-main"),
-          detail: rect(".food-map-detail-section"), footer: rect(".food-map-footer"),
+          detail: rect(".food-map-detail-section"), endsWithDetail: document.querySelector(".food-map-view").lastElementChild.matches(".food-map-detail-section"),
           scrollWidth: document.documentElement.scrollWidth,
           listScrollHeight: list.scrollHeight, listHeight: list.clientHeight,
           listScrollWidth: list.scrollWidth, listWidth: list.clientWidth
@@ -542,7 +541,7 @@ async function runLayoutScenarios(browser, baseUrl) {
       });
       assert.ok(layout.scrollWidth <= width + 1, `${width}: no page-level horizontal overflow`);
       assert.ok(layout.detail.top >= layout.workspace.bottom, `${width}: detail must follow the map workspace`);
-      assert.ok(layout.footer.top >= layout.detail.bottom, `${width}: decoration stays after useful content`);
+      assert.ok(layout.endsWithDetail, `${width}: the selected place ends the page without a decorative banner`);
       assert.ok(layout.canvas.height >= 290, `${width}: usable map height`);
       const pin = await page.locator(".food-map-amap-marker").first().boundingBox();
       assert.ok(pin.width >= 44 && pin.width <= 46 && pin.height >= 44 && pin.height <= 46, "Map uses compact pins with a 44px hit target");

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { greeting } from "../src/generated/content.js";
 import { chromium } from "playwright";
 import { createServer } from "./serve-static.mjs";
 
@@ -59,7 +60,7 @@ try {
           await image.decode();
           return { url, width: image.naturalWidth, opacity: getComputedStyle(backdrop).opacity };
         });
-        assert.equal(new URL(background.url).pathname, "/images/optimized/greeting.webp");
+        assert.equal(new URL(background.url).pathname, `/images/optimized/${greeting.greeting_background.replace(/\.(png|jpe?g)$/i, ".webp")}`);
         assert(background.width > 0 && Number(background.opacity) > 0, "The greeting background must load and remain visible");
 
         await page.getByTestId("greeting-next").click({ timeout: 3000 });

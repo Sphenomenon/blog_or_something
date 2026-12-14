@@ -63,18 +63,23 @@ try {
           const record = { started: performance.now(), sourceNames: [...document.querySelectorAll("[data-shared-glyph]")].map((element) => element.style.viewTransitionName).filter(Boolean) };
           window.__routeTransitions.push(record);
           const transition = original(...args);
-          transition.ready.then(() => { record.ready = true; }, (error) => { record.error = error.message; });
+          transition.ready.then(() => {
+            record.ready = true;
+            record.animations = document.getAnimations().filter((animation) => animation.effect?.pseudoElement).map((animation) => ({
+              pseudo: animation.effect.pseudoElement,
+              duration: animation.effect.getTiming().duration,
+              delay: animation.effect.getTiming().delay,
+              frames: animation.effect.getKeyframes()
+            }));
+          }, (error) => { record.error = error.message; });
           transition.finished.then(() => { record.finished = true; });
           return transition;
         };
       });
       await context.route("**/*", (route) => {
         const url = new URL(route.request().url());
-        if (url.origin === origin && (url.pathname.endsWith(".txt") || route.request().method() === "HEAD")) {
-          // Route data deliberately never responds: bundled views must switch
-          // immediately, without prefetch or navigation requests to the server.
-          routePayloadRequests.push(route.request().url());
-          return;
+        if (url.origin === origin && url.pathname.endsWith(".txt")) {
+          routePayloadRequests.push(url.pathname);
         }
         if (url.origin === origin || ["data:", "blob:"].includes(url.protocol)) return route.continue();
         return route.fulfill({ status: 200, contentType: route.request().resourceType() === "script" ? "application/javascript" : "text/plain", body: "" });
@@ -102,30 +107,33 @@ try {
         await navigate(page, target);
         await page.waitForFunction((pathname) => location.pathname === pathname && document.querySelector(".route-frame")?.dataset.entryMotion === "text", target);
         await page.waitForFunction((pathname) => document.querySelector(".route-stage")?.dataset.routePath === pathname, target, { timeout: 1000 });
-        const metadata = getRouteMetadata(target);
-        await page.waitForFunction((title) => document.title === title, metadata.title ? `${metadata.title} · 失眠档案馆` : SITE_TITLE, { timeout: 1000 });
-        assert.equal(await page.locator('meta[name="description"]').getAttribute("content"), metadata.description);
+        if (reducedMotion === "no-preference") {
+          await page.waitForFunction(() => window.__routeTransitions.some((entry) => entry.ready || entry.error), null, { timeout: 2000 });
+        }
         const active = await page.evaluate(() => {
           const oldNames = window.__routeTransitions.at(-1)?.sourceNames ?? [];
           const named = [...document.querySelectorAll("[data-shared-glyph]")].filter((element) => element.style.viewTransitionName);
           const names = named.map((element) => element.style.viewTransitionName);
-          const animations = document.getAnimations().filter((animation) => animation.effect?.pseudoElement).map((animation) => ({
-            pseudo: animation.effect.pseudoElement,
-            duration: animation.effect.getTiming().duration,
-            delay: animation.effect.getTiming().delay,
-            frames: animation.effect.getKeyframes()
-          }));
-          return { names, shared: names.filter((name) => oldNames.includes(name)), animations, transitions: window.__routeTransitions };
+          const animations = window.__routeTransitions.at(-1)?.animations ?? [];
+          return { names, shared: names.filter((name) => oldNames.includes(name)), animations, transitions: window.__routeTransitions.length };
         });
         assert.equal(new Set(active.names).size, active.names.length, "New-page glyph identities must be unique");
         assert(active.names.length <= (width <= 780 ? TEXT_TRANSITION_MOBILE_BUDGET : TEXT_TRANSITION_BUDGET));
         const groups = active.animations.filter((animation) => animation.pseudo.startsWith("::view-transition-group(nocturne-letter-"));
         if (reducedMotion === "no-preference") {
-          assert(active.transitions.length > 0, `${from} -> ${target}: native transition was not started`);
-          assert(active.shared.length > 0, `${from} -> ${target}: shared visible text expected`);
-          assert(groups.length > 0, `${from} -> ${target}: shared text did not receive movement animations`);
+          assert(active.transitions > 0, `${from} -> ${target}: native transition was not started`);
+          const story = from === "/sections/travel" && target.startsWith("/posts/");
+          if (story) {
+            const title = active.animations.find((entry) => entry.pseudo === `::view-transition-group(story-${target.split("/").at(-1)})`);
+            assert.equal(title?.duration, 740, "Travel shares the entire title");
+            assert.equal(active.names.length, 0, "Unrelated letters should not move across a travel article");
+          }
+          if (from.startsWith("/sections/") && target.startsWith("/posts/") && !story) {
+            assert(active.shared.length > 0, `${from} -> ${target}: visible article title should move`);
+          }
+          if (active.shared.length) assert(groups.length > 0, `${from} -> ${target}: matched text must move`);
           assert(groups.every((animation) => animation.duration === 680));
-          assert(groups.some((animation) => animation.frames.length >= 2));
+          assert(groups.every((animation) => animation.frames.length >= 2));
           assert(groups.every((animation) => animation.frames.every((frame) => !("width" in frame) && !("height" in frame))), "Shared text should move with transforms, without per-frame width/height layout");
           assert(active.animations.some((animation) => animation.delay === 260 && animation.duration === 260), "Unmatched content should reveal after shared-text motion starts");
         } else {
@@ -133,6 +141,9 @@ try {
           assert(active.animations.every((animation) => animation.duration <= 1 && animation.delay === 0));
         }
         await settle(page, target);
+        const metadata = getRouteMetadata(target);
+        await page.waitForFunction((title) => document.title === title, metadata.title ? `${metadata.title} · 失眠档案馆` : SITE_TITLE, { timeout: 1000 });
+        assert.equal(await page.locator('meta[name="description"]').getAttribute("content"), metadata.description);
         assert.equal(await page.evaluate(() => window.__persistentPlayer === document.querySelector("[data-testid='music-easter-egg-player']")), true, "Music iframe must persist through route commits");
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, `${target}: horizontal overflow`);
         assert.equal(await page.locator("main.route-stage").count(), 1);
@@ -197,9 +208,12 @@ try {
   for (const forbidden of ["privateNote", "people", '"private":', '"draft":']) assert.equal(publicFoodData.includes(forbidden), false);
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(consoleErrors, []);
-  assert.deepEqual(routePayloadRequests, [], "Local view navigation must not depend on route payload requests");
+  assert.ok(routePayloadRequests.length, "App Router should load route payloads");
+  for (const path of new Set(routePayloadRequests)) {
+    await readFile(`${root}out${decodeURIComponent(path)}`);
+  }
   await writeFile(`${evidence}summary.json`, `${JSON.stringify({ checks: results.length, budget: TEXT_TRANSITION_BUDGET, results, pageErrors, consoleErrors, routePayloadRequests, fallback: true, staticRoutes: routes.length }, null, 2)}\n`);
-  console.log(`PASS shared-text route motion (${results.length} transitions, ${routes.length} static routes, no route requests, metadata, persisted music, rapid navigation, history, reduced-motion and API fallback)`);
+  console.log(`PASS shared-text route motion (${results.length} transitions, ${routes.length} static routes, static route payloads, metadata, persisted music, rapid navigation, history, reduced-motion and API fallback)`);
 } finally {
   await browser?.close();
   await server.close();

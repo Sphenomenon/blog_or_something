@@ -130,8 +130,7 @@ export function BackToTop({ routeKey }) {
           strokeDashoffset={progressOffset}
         />
       </svg>
-      <span className="back-to-top__arrow" aria-hidden="true">↑</span>
-      <span className="back-to-top__label">{scrollState.isArticle ? `${Math.round(scrollState.progress * 100)}%` : "TOP"}</span>
+      <span className="back-to-top__label">{scrollState.isArticle ? `${Math.round(scrollState.progress * 100)}%` : "顶部"}</span>
     </button>
   );
 }

@@ -78,15 +78,15 @@ try {
   await ready(page, ".home-grid");
   assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), sessionKey), "true");
   await assertCount(page, posts.length);
-  for (const status of ["Published", "Draft", "Sealed", "All"]) {
-    await page.locator(".filter-group").first().getByRole("button", { name: status, exact: true }).click();
+  for (const [status, name] of Object.entries({ Published: "已发布", Draft: "草稿", Sealed: "封存", All: "全部" })) {
+    await page.locator(".filter-group").first().getByRole("button", { name, exact: true }).click();
     await assertCount(page, status === "All" ? posts.length
       : posts.filter((post) => post.status.trim().toLowerCase() === status.toLowerCase()).length);
   }
   const card = page.locator(".card-hit").first();
   assert.equal(await card.evaluate((element) => element.tagName), "A");
   const href = await card.getAttribute("href");
-  const [newTab] = await Promise.all([session.waitForEvent("page"), card.click({ modifiers: ["Control"] })]);
+  const [newTab] = await Promise.all([session.waitForEvent("page"), card.click({ modifiers: ["ControlOrMeta"] })]);
   await newTab.waitForURL(`${origin}${href}`);
   assert.equal(new URL(page.url()).pathname, "/", "Ctrl-click leaves the original page intact");
   await newTab.close();
@@ -107,8 +107,8 @@ try {
   await page.screenshot({ path: `${evidence}cards-desktop.png` });
   await page.getByTestId("nav-section-links").click();
   await ready(page, ".section-hero");
-  assert.equal(await page.locator(".section-metadata > div").count(), 1);
-  assert.doesNotMatch(await page.locator(".section-metadata").innerText(), /SLUG|THEME|BACKGROUND/);
+  assert.equal(await page.locator(".section-metadata, .section-mark").count(), 0);
+  assert.doesNotMatch(await page.locator(".section-hero").innerText(), /SLUG|THEME|BACKGROUND|SECTION/);
   await page.screenshot({ path: `${evidence}links-desktop.png` });
   await session.close();
 
