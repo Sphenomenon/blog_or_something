@@ -5,6 +5,7 @@ import Link from "next/link";
 import Giscus from "@giscus/react";
 import { SharedText } from "./SharedText.jsx";
 import { ArticleMediaLightbox } from "./ArticleMedia.jsx";
+import { JourneyBackdrop } from "./JourneyBackdrop.jsx";
 import { ProvinceBookmark } from "./ProvinceShape.jsx";
 import { ArticleEndnote } from "./ArticleTools.jsx";
 import { getSectionBySlug } from "../data/sections.js";
@@ -70,7 +71,7 @@ function schedulePilotHashScroll(targetId, onTick) {
   };
 }
 
-export function ArticleReader({ post, regions, tocSections, previousArticle, nextArticle, verificationOnly, children }) {
+export function ArticleReader({ post, regions, journey, tocSections, previousArticle, nextArticle, verificationOnly, children }) {
   const canonicalSectionLabel = getSectionBySlug(post.section)?.label ?? post.section;
   const isSwjtuReport = post.slug === "swjtu-2026-major-group-forecast";
   const articleClassName = isSwjtuReport ? "prose prose--dense-report prose--swjtu-report" : "prose";
@@ -239,11 +240,16 @@ export function ArticleReader({ post, regions, tocSections, previousArticle, nex
 
   return (
     <ArticleMediaLightbox ownerKey={post.slug || post.id}>
-    <section className={layoutClassName} aria-label="文章页">
+    <section className={layoutClassName} aria-label="文章页" data-journey={journey && post.slug}
+      style={journey && {
+        "--opening": `url("/images/journeys/${journey.opening}.webp")`,
+        "--closing": `url("/images/journeys/${journey.closing}.webp")`
+      }}>
+      {journey && <JourneyBackdrop journey={post.slug} />}
 
       {regions.length > 0 && (
         <Suspense fallback={null}>
-          <ProvinceBookmark regions={regions} provinces={post.provinces} />
+          <ProvinceBookmark regions={regions} provinces={post.provinces} journey={journey && post.slug} />
         </Suspense>
       )}
       <article className={articleClassName} lang="zh-Hans" data-post-slug={post.slug}>
@@ -254,7 +260,7 @@ export function ArticleReader({ post, regions, tocSections, previousArticle, nex
           <p className="hero-meta">
             <Link prefetch={false} href={`/sections/${post.section}`}><SharedText>{canonicalSectionLabel}</SharedText></Link>
             <time dateTime={post.date}>{post.date.replaceAll("-", ".")}</time>
-            <span>{post.reading.replace(/\s*min$/i, " 分钟")}</span>
+            {!journey && <span>{post.reading.replace(/\s*min$/i, " 分钟")}</span>}
           </p>
           {isSwjtuReport && <p className="article-lede"><SharedText>{post.excerpt}</SharedText></p>}
         </header>

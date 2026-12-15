@@ -35,6 +35,10 @@ For a travel story, use `provinces: [福建, 浙江]` to include one article in 
 
 The site generator projects the 34 provincial features from [china-map-geojson](https://github.com/twobin/china-map-geojson) with [d3-geo](https://github.com/d3/d3-geo). The label anchors come from [Polylabel](https://github.com/mapbox/polylabel). All three packages run only at build time.
 
+### Illustrated essays
+
+The three illustrated posts keep their original Markdown. In `src/views/ArticleView.jsx`, `journeys` maps each slug to two WebP illustrations in `public/images/journeys/`. The `turn`, `ending` and optional `station` fields match the opening words of a paragraph or quote. If you edit those words, update the cue and run `node scripts/verify-journeys.mjs` after the build. On a wide screen the scene changes with the passage. Small screens show each illustration in the text flow.
+
 ## Section registry
 
 Section labels, order, themes, intro copy, and background asset paths live in `src/data/sections.js`. That file is the source of truth for section metadata and the canonical slug list above.

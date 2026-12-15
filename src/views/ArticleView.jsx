@@ -6,6 +6,13 @@ import provinces from "../generated/travel-map.js";
 import { getArticleNeighbors } from "../data/posts.js";
 import { parseArticleMarkdown } from "../article-media.js";
 
+// Cues belong to these passages, independent of their order or length.
+const journeys = {
+  jiangxi: { opening: "arrival", closing: "lights", turn: "基建完善的现代", ending: "我很喜欢。" },
+  anhui: { opening: "north", closing: "return", station: "到达合肥站", turn: "固然，此行", ending: "今后大概" },
+  minzhe: { opening: "harbor", closing: "workbench", turn: "出发时只带了", ending: "原本只是奔着" }
+};
+
 function renderInline(text, keyPrefix) {
   const nodes = [];
   let cursor = 0;
@@ -120,13 +127,14 @@ export function ArticleView({ post, verificationOnly = false }) {
   const { blocks, headings, errors: articleMediaErrors } = parseArticleMarkdown(content, { source: articleSource });
   const articleMediaPositions = getArticleMediaPositions(blocks);
   const tocSections = buildTocItems(sections, headings);
+  const journey = post.section === "travel" ? journeys[post.slug] : undefined;
   const regions = post.section === "travel"
     ? provinces.filter(({ name }) => post.provinces.includes(name) || post.visited.includes(name))
     : [];
   const neighbors = verificationOnly ? {} : getArticleNeighbors(post.slug, post.section);
 
   return (
-    <ArticleReader post={summary} regions={regions} tocSections={tocSections} verificationOnly={verificationOnly}
+    <ArticleReader post={summary} regions={regions} journey={journey} tocSections={tocSections} verificationOnly={verificationOnly}
       previousArticle={articleLink(neighbors.previous)} nextArticle={articleLink(neighbors.next)}>
     {process.env.NODE_ENV !== "production" && articleMediaErrors.length ? (
       <aside className="article-media-errors" aria-label="Article media errors" data-testid="article-media-errors">
@@ -143,6 +151,11 @@ export function ArticleView({ post, verificationOnly = false }) {
 
     {blocks.map((block, blockIndex) => {
       const key = `block-${blockIndex}`;
+      const cue = journey && block.text ? {
+        "data-journey-turn": block.text.startsWith(journey.turn) || undefined,
+        "data-journey-station": (journey.station && block.text.startsWith(journey.station)) || undefined,
+        "data-journey-ending": block.text.startsWith(journey.ending) || undefined
+      } : null;
 
       if (block.type === "image") {
         return (
@@ -175,7 +188,7 @@ export function ArticleView({ post, verificationOnly = false }) {
       }
 
       if (block.type === "blockquote") {
-        return <blockquote key={key}>{renderInline(block.text, key)}</blockquote>;
+        return <blockquote key={key} {...cue}>{renderInline(block.text, key)}</blockquote>;
       }
 
       if (block.type === "code") {
@@ -232,7 +245,7 @@ export function ArticleView({ post, verificationOnly = false }) {
         );
       }
 
-      return <p key={key}><SharedText>{renderInline(block.text, key)}</SharedText></p>;
+      return <p key={key} {...cue}><SharedText>{renderInline(block.text, key)}</SharedText></p>;
     })}
     </ArticleReader>
   );

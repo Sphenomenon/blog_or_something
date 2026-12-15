@@ -19,7 +19,19 @@ export function ProvinceShape({ region, frame, shared, children }) {
   );
 }
 
-export function ProvinceBookmark({ regions, provinces }) {
+function JourneyStops({ stops }) {
+  const [start, end] = stops;
+  return (
+    <g className="journey-stops">
+      {end && <line x1={start.point[0]} y1={start.point[1]} x2={end.point[0]} y2={end.point[1]} pathLength="1" />}
+      {stops.map(({ city, point: [x, y] }) => (
+        <circle key={city} cx={x} cy={y} r="1.1" />
+      ))}
+    </g>
+  );
+}
+
+export function ProvinceBookmark({ regions, provinces, journey }) {
   const selected = useSearchParams().get("province");
   const matching = regions.find(({ name }) => name === selected);
   const shown = matching ? [matching] : regions.filter(({ name }) => provinces.includes(name));
@@ -31,6 +43,7 @@ export function ProvinceBookmark({ regions, provinces }) {
   const width = Math.max(...bounds.map(([x, , w]) => x + w)) - left;
   const height = Math.max(...bounds.map(([, y, , h]) => y + h)) - top;
   const name = shown.map((region) => region.name).join("、");
+  const stops = journey && shown.flatMap((region) => region.stops ?? []);
   const filter = shown.length === 1 ? `?province=${encodeURIComponent(name)}` : "";
 
   return (
@@ -40,10 +53,15 @@ export function ProvinceBookmark({ regions, provinces }) {
         {shown.map((region) => (
           <ProvinceShape key={region.name} region={region} frame={[left, top, width, height]} shared>
             <path d={region.outline} data-province={region.name} />
+            {journey && region.stops && <JourneyStops stops={region.stops} />}
           </ProvinceShape>
         ))}
       </span>
-      <small>{name}</small>
+      <small>
+        {stops?.length === 2 ? <>
+          <span>{stops[0].city}</span><span>{stops[1].city}</span>
+        </> : stops?.[0]?.city ?? name}
+      </small>
     </Link>
   );
 }

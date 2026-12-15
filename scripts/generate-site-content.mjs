@@ -38,6 +38,11 @@ const { posts } = await import(`../src/data/content.js?validate=${Date.now()}`);
 
 const projection = geoConicConformal().parallels([25, 47]).rotate([-105, 0]).fitExtent([[6, 6], [558, 468]], china);
 const path = geoPath(projection).digits(1);
+const cities = {
+  江西: { 南昌: [115.86, 28.68] },
+  安徽: { 合肥: [117.23, 31.82], 阜阳: [115.81, 32.89] },
+  福建: { 厦门: [118.09, 24.48] }
+};
 const provinces = china.features.map((feature) => {
   const { type, coordinates } = feature.geometry;
   const polygons = type === "Polygon" ? [coordinates] : coordinates;
@@ -46,7 +51,11 @@ const provinces = china.features.map((feature) => {
     .sort((a, b) => b.distance - a.distance);
   const [[x, y], [right, bottom]] = path.bounds(feature);
   const bounds = [x, y, right - x, bottom - y].map((n) => +n.toFixed(3));
-  return { name: feature.properties.name, bounds, outline: path(feature), center: anchor.map((n) => +n.toFixed(1)) };
+  const name = feature.properties.name;
+  const stops = cities[name] && Object.entries(cities[name]).map(([city, coordinates]) => ({
+    city, point: projection(coordinates).map((n) => +n.toFixed(2))
+  }));
+  return { name, bounds, stops, outline: path(feature), center: anchor.map((n) => +n.toFixed(1)) };
 });
 const names = new Set(provinces.map(({ name }) => name));
 for (const post of posts.filter((item) => item.section === "travel")) {

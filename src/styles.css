@@ -487,6 +487,112 @@ time, .friend-link-domain { color: var(--faint); font: .8rem/1.6 var(--font-ui);
   .article-nav { font-size: .92rem; }
 }
 
+/* Illustrated travel essays. The margins stay part of the landscape. */
+.app-shell:has([data-journey]) .landscape { display: none; }
+[data-journey] {
+  --ink: 11 22 35;
+  --tone: #bfddf2;
+  --train: 0;
+  --link: var(--tone);
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(48vw, 45rem)) minmax(0, 2.4fr);
+  margin-top: clamp(3rem, 10svh, 9rem);
+}
+[data-journey="anhui"] { --ink: 22 17 28; --tone: #ffcf98; }
+[data-journey="minzhe"] { --ink: 5 28 34; --tone: #a6e1d7; }
+.journey-backdrop, .journey-backdrop::before, .journey-backdrop::after {
+  position: fixed; inset: 0; pointer-events: none;
+}
+.journey-backdrop {
+  z-index: -1; background: rgb(var(--ink)) var(--opening) 79% center / cover;
+}
+.journey-backdrop::before {
+  content: ""; background: var(--closing) 79% center / cover;
+  opacity: var(--dissolve, 0);
+}
+.journey-backdrop::after {
+  content: "";
+  background:
+    linear-gradient(180deg, rgb(var(--ink) / .8), transparent 23%, transparent 71%, rgb(var(--ink) / .67)),
+    linear-gradient(94deg, rgb(var(--ink) / .85), rgb(var(--ink) / .87) 40%, rgb(var(--ink) / .82) 61%, rgb(var(--ink) / .06) 77%, rgb(var(--ink) / .15));
+}
+[data-journey] .prose {
+  grid-column: 2; --article-card-padding: 1.5rem;
+  line-height: 2.18; letter-spacing: .045em;
+  color: #eeeae0; text-wrap: pretty;
+}
+[data-journey] .article-hero { margin-bottom: clamp(3rem, 8svh, 6rem); }
+[data-journey] .travel-title { font-size: clamp(3.7rem, 6vw, 6.3rem); line-height: 1.25; }
+[data-journey] .hero-meta { margin-top: 1.5rem; letter-spacing: .12em; }
+[data-journey] .hero-meta, [data-journey] time { color: var(--tone); }
+[data-journey] .prose > p { margin-block: 1.95em; }
+[data-journey] .prose > blockquote { color: var(--tone); border: 0; padding-left: 1.5em; }
+[data-journey] .prose > [data-journey-turn] { margin-top: clamp(5rem, 19svh, 15rem); }
+[data-journey] .prose > [data-journey-ending] { margin-top: 18svh; color: var(--tone); font-size: 1.1em; }
+[data-journey] .article-endnote { margin-top: 18svh; border: none; justify-content: flex-end; }
+[data-journey] .article-endnote__label { display: none; }
+[data-journey="jiangxi"] .prose > p { margin-block: 2.8em; }
+[data-journey="jiangxi"] .prose > blockquote {
+  margin-top: 29svh; font-size: clamp(1.25rem, 1.65vw, 1.6rem);
+  padding: 0; text-wrap: balance; letter-spacing: .08em;
+}
+[data-journey="jiangxi"] .prose > [data-journey-ending] {
+  margin-top: 23svh; color: #ffdfa7; font-size: 1.28em; letter-spacing: .14em;
+}
+[data-journey="anhui"] .prose > [data-journey-station] { margin-top: 14svh; color: var(--tone); }
+[data-journey] .province-bookmark path { fill: rgb(var(--ink) / .55); stroke: var(--tone); }
+[data-journey] .province-bookmark:hover path { fill: color-mix(in srgb, var(--tone) 32%, transparent); }
+.journey-stops circle { fill: var(--tone); }
+.journey-stops line {
+  stroke: var(--tone); stroke-width: .68; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--train));
+}
+.journey-stops line + circle { opacity: calc(1 - var(--train) * .68); }
+.journey-stops line ~ circle:last-child { opacity: var(--train); }
+[data-journey] .province-bookmark small { display: grid; }
+[data-journey] .province-bookmark small span { grid-area: 1 / 1; }
+[data-journey] .province-bookmark small span:first-child { opacity: clamp(0, 1.7 - var(--train) * 3.4, 1); }
+[data-journey] .province-bookmark small span:last-child { opacity: clamp(0, var(--train) * 3.4 - 1.7, 1); }
+
+@media (width <= 1180px) {
+  .article-layout[data-journey] { max-width: none; padding: 0; grid-template-columns: 8% 58% 1fr; }
+  .article-layout[data-journey] .prose { font-size: 1rem; }
+  .journey-backdrop::after {
+    background: linear-gradient(180deg, rgb(var(--ink) / .85), transparent 28%, transparent 75%, rgb(var(--ink) / .64)),
+      linear-gradient(90deg, rgb(var(--ink) / .9), rgb(var(--ink) / .81) 62%, transparent 80%);
+  }
+}
+@media (width <= 820px) {
+  .article-layout[data-journey] {
+    display: block; padding: 0 max(1.9rem, 6vw);
+    margin-top: 0; max-width: 38rem;
+  }
+  [data-journey] .prose { --article-card-padding: 0px; line-height: 2.05; }
+  [data-journey] .article-hero {
+    display: flex; flex-direction: column; justify-content: flex-end;
+    min-height: clamp(13rem, 38svh, 26rem); margin-bottom: 3rem;
+  }
+  [data-journey] .travel-title { font-size: 3.2rem; }
+  [data-journey] .hero-meta { margin-top: .9rem; }
+  .journey-backdrop { background-image: none; }
+  .journey-backdrop::before, .journey-backdrop::after { content: none; }
+  .app-shell:has([data-journey]) :is(.music-mini-player, .back-to-top) { right: 3px; }
+  .app-shell:has([data-journey]) .music-easter-egg__toggle { background: transparent; }
+  [data-journey] .article-hero::before, [data-journey] .prose > [data-journey-turn]::before {
+    content: ""; position: absolute; inset-inline: 0; top: 0; pointer-events: none; z-index: -1;
+    height: clamp(20rem, 56svh, 36rem);
+    background: var(--opening) 86% center / cover;
+    mask-image: linear-gradient(#0003, black 36%, #000c 55%, #0002 82%, transparent);
+  }
+  [data-journey] .prose > [data-journey-turn] {
+    position: relative; margin-top: clamp(16rem, 45svh, 32rem);
+  }
+  [data-journey] .prose > [data-journey-turn]::before {
+    top: auto; bottom: calc(100% - 2.5rem);
+    left: calc(50% - 50vw); width: 100vw;
+    height: clamp(14rem, 44svh, 29rem); background-image: var(--closing);
+    mask-image: linear-gradient(transparent, black 40%, black 62%, transparent);
+  }
+}
+
 .article-code-block {
   min-width: 0;
   margin-block: var(--space-8);
