@@ -3,6 +3,7 @@ dist/
 out/
 .next/
 src/generated/
+public/images/optimized/scenes/
 .sisyphus/
 .playwright-mcp/
 

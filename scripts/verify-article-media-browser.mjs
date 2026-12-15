@@ -721,6 +721,10 @@ async function runViewport(browser, baseUrl, viewport, manifest) {
   try {
     await page.goto(`${baseUrl}${ROUTE_PATH}`, { waitUntil: "networkidle" });
     await page.getByTestId("article-media-verification-route").waitFor({ state: "visible" });
+    assert.equal(await page.getByTestId("music-easter-egg-player").count(), 0);
+    await page.getByTestId("music-easter-egg-toggle").press("Enter");
+    await page.getByTestId("music-easter-egg-player").waitFor({ state: "attached" });
+    await page.getByTestId("music-easter-egg-toggle").press("Enter");
     await waitForInflightImages(page);
     const paintReadiness = await verifyImagePaintReadiness(page);
     const contract = await collectPageContract(page, manifest);

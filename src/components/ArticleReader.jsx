@@ -1,8 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Giscus from "@giscus/react";
 import { SharedText } from "./SharedText.jsx";
 import { ArticleMediaLightbox } from "./ArticleMedia.jsx";
 import { JourneyBackdrop } from "./JourneyBackdrop.jsx";
@@ -71,6 +70,50 @@ function schedulePilotHashScroll(targetId, onTick) {
   };
 }
 
+const Giscus = lazy(() => import("@giscus/react"));
+
+function ArticleComments() {
+  const container = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      setVisible(true);
+    }, { rootMargin: "320px" });
+    observer.observe(container.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section className="article-comments" aria-label="文章评论">
+      <div ref={container} data-testid="article-comments-container">
+        {visible && <Suspense fallback={null}>
+          <Giscus
+            repo={GISCUS_REPO}
+            repoId={GISCUS_REPO_ID}
+            category={GISCUS_CATEGORY}
+            categoryId={GISCUS_CATEGORY_ID}
+            mapping="pathname"
+            strict="1"
+            reactionsEnabled="1"
+            emitMetadata="0"
+            inputPosition="bottom"
+            theme="transparent_dark"
+            lang="zh-CN"
+            loading="lazy"
+          />
+        </Suspense>}
+      </div>
+    </section>
+  );
+}
+
+function scene(name) {
+  return `/images/optimized/scenes/journeys/${name}.avif`;
+}
+
 export function ArticleReader({ post, regions, journey, tocSections, previousArticle, nextArticle, verificationOnly, children }) {
   const canonicalSectionLabel = getSectionBySlug(post.section)?.label ?? post.section;
   const isSwjtuReport = post.slug === "swjtu-2026-major-group-forecast";
@@ -84,26 +127,7 @@ export function ArticleReader({ post, regions, journey, tocSections, previousArt
   const [activeSectionId, setActiveSectionId] = useState(tocSections[0]?.id ?? "section");
   const mobileTocRef = useRef(null);
   const renderedActiveSectionId = activeSectionId;
-  const commentsSection = verificationOnly ? null : (
-    <section className="article-comments" aria-label="文章评论">
-      <div data-testid="article-comments-container">
-        <Giscus
-          repo={GISCUS_REPO}
-          repoId={GISCUS_REPO_ID}
-          category={GISCUS_CATEGORY}
-          categoryId={GISCUS_CATEGORY_ID}
-          mapping="pathname"
-          strict="1"
-          reactionsEnabled="1"
-          emitMetadata="0"
-          inputPosition="bottom"
-          theme="transparent_dark"
-          lang="zh-CN"
-          loading="lazy"
-        />
-      </div>
-    </section>
-  );
+  const commentsSection = verificationOnly ? null : <ArticleComments key={post.slug} />;
 
   useEffect(() => {
     if (isSwjtuReport) {
@@ -242,10 +266,16 @@ export function ArticleReader({ post, regions, journey, tocSections, previousArt
     <ArticleMediaLightbox ownerKey={post.slug || post.id}>
     <section className={layoutClassName} aria-label="文章页" data-journey={journey && post.slug}
       style={journey && {
-        "--opening": `url("/images/journeys/${journey.opening}.webp")`,
-        "--closing": `url("/images/journeys/${journey.closing}.webp")`
+        "--opening": `url("${scene(journey.opening)}")`,
+        "--opening-small": `url("${scene(journey.opening + "-small")}")`,
+        "--closing": `url("${scene(journey.closing)}")`,
+        "--closing-small": `url("${scene(journey.closing + "-small")}")`
       }}>
-      {journey && <JourneyBackdrop journey={post.slug} />}
+      {journey && <>
+        <link rel="preload" as="image" href={scene(journey.opening)} media="(width > 820px)" fetchPriority="high" />
+        <link rel="preload" as="image" href={scene(journey.opening + "-small")} media="(width <= 820px)" fetchPriority="high" />
+        <JourneyBackdrop journey={post.slug} />
+      </>}
 
       {regions.length > 0 && (
         <Suspense fallback={null}>
@@ -262,7 +292,7 @@ export function ArticleReader({ post, regions, journey, tocSections, previousArt
             <time dateTime={post.date}>{post.date.replaceAll("-", ".")}</time>
             {!journey && <span>{post.reading.replace(/\s*min$/i, " 分钟")}</span>}
           </p>
-          {isSwjtuReport && <p className="article-lede"><SharedText>{post.excerpt}</SharedText></p>}
+          {isSwjtuReport && <p className="article-lede">{post.excerpt}</p>}
         </header>
 
         {!verificationOnly && tocSections.length > 0 ? (

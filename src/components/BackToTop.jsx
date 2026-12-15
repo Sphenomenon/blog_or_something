@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "framer-motion";
 
 const VISIBILITY_THRESHOLD = 240;
 const MIN_SCROLLABLE_DISTANCE = 120;
@@ -7,12 +6,10 @@ const SMOOTH_SCROLL_SAFETY_MS = 240;
 const PROGRESS_RING_RADIUS = 22;
 const PROGRESS_RING_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RING_RADIUS;
 
-function getScrollState() {
+function getScrollState(articleStart, articleEnd) {
   const scrollingElement = document.scrollingElement || document.documentElement || document.body;
   const scrollTop = Math.max(0, scrollingElement?.scrollTop ?? window.scrollY ?? 0);
   const scrollableDistance = Math.max(0, (scrollingElement?.scrollHeight ?? 0) - (scrollingElement?.clientHeight ?? 0));
-  const articleStart = document.querySelector("article.prose > .article-hero");
-  const articleEnd = document.querySelector("[data-article-reading-end]");
   const isArticle = Boolean(articleStart && articleEnd);
   // Count only the body: comments and adjacent articles must not extend reading progress.
   const start = isArticle ? Math.max(0, articleStart.getBoundingClientRect().bottom + scrollTop - window.innerHeight) : 0;
@@ -23,29 +20,31 @@ function getScrollState() {
   return {
     canScroll,
     isVisible: canScroll && scrollTop > VISIBILITY_THRESHOLD,
-    progress,
+    progress: Math.round(progress * 100),
     isArticle,
-    scrollTop,
-    scrollableDistance,
   };
 }
 
 export function BackToTop({ routeKey }) {
-  const shouldReduceMotion = useReducedMotion();
   const [scrollState, setScrollState] = useState(() => ({
     canScroll: false,
     isVisible: false,
     progress: 0,
-    scrollTop: 0,
-    scrollableDistance: 0,
+    isArticle: false,
   }));
 
   useEffect(() => {
+    const articleStart = document.querySelector("article.prose > .article-hero");
+    const articleEnd = document.querySelector("[data-article-reading-end]");
     let animationFrame = null;
 
     function updateScrollState() {
       animationFrame = null;
-      setScrollState(getScrollState());
+      const next = getScrollState(articleStart, articleEnd);
+      setScrollState((current) =>
+        current.progress === next.progress && current.isVisible === next.isVisible &&
+        current.canScroll === next.canScroll && current.isArticle === next.isArticle ? current : next
+      );
     }
 
     function requestScrollStateUpdate() {
@@ -76,6 +75,7 @@ export function BackToTop({ routeKey }) {
   }, [routeKey]);
 
   function handleBackToTop() {
+    const shouldReduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const behavior = shouldReduceMotion ? "auto" : "smooth";
 
     window.scrollTo({
@@ -92,7 +92,7 @@ export function BackToTop({ routeKey }) {
     }
   }
 
-  const progressOffset = PROGRESS_RING_CIRCUMFERENCE * (1 - scrollState.progress);
+  const progressOffset = PROGRESS_RING_CIRCUMFERENCE * (1 - scrollState.progress / 100);
 
   if (!scrollState.canScroll) {
     return null;
@@ -117,7 +117,7 @@ export function BackToTop({ routeKey }) {
         aria-label={scrollState.isArticle ? "正文阅读进度" : "页面浏览进度"}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(scrollState.progress * 100)}
+        aria-valuenow={scrollState.progress}
       >
         <circle className="back-to-top__track" cx="28" cy="28" r={PROGRESS_RING_RADIUS} />
         <circle
@@ -130,7 +130,7 @@ export function BackToTop({ routeKey }) {
           strokeDashoffset={progressOffset}
         />
       </svg>
-      <span className="back-to-top__label">{scrollState.isArticle ? `${Math.round(scrollState.progress * 100)}%` : "顶部"}</span>
+      <span className="back-to-top__label">{scrollState.isArticle ? `${scrollState.progress}%` : "顶部"}</span>
     </button>
   );
 }

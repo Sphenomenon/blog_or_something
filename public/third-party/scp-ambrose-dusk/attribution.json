@@ -20,7 +20,7 @@
       "author": "Individual raster author not independently verified in this task; source page authors: doctor Stanley, Flea_ZER0",
       "license": "CC BY-SA 3.0",
       "modified": false,
-      "modificationNotes": "Copied from the listed source URL into an isolated temporary third-party namespace; no intentional raster editing, conversion, or compression performed in this task. Future CSS cropping, scaling, tinting, or compression should be recorded before use.",
+      "modificationNotes": "Original JPEG retained. The site displays a 1600px AVIF derivative at /images/optimized/scenes/page-dusk-bridge.avif with CSS cover cropping, opacity and a gradient mask.",
       "usedOn": [
         "global/background atmosphere behind route shell"
       ],

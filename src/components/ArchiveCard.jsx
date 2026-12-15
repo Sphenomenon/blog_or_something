@@ -8,7 +8,7 @@ export function ArchiveCard({ post }) {
         <time dateTime={post.date}>{post.date.replaceAll("-", ".")}</time>
         <div>
           <h3><SharedText>{post.title}</SharedText></h3>
-          <p className="excerpt"><SharedText>{post.excerpt}</SharedText></p>
+          <p className="excerpt">{post.excerpt}</p>
         </div>
       </Link>
     </article>

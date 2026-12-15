@@ -19,21 +19,18 @@ try {
   await mkdir(evidence, { recursive: true });
 
   for (const width of [1440, 390]) {
-    for (const fontState of ["pending", "failed", "loaded"]) {
+    for (const externalState of ["pending", "failed", "loaded"]) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
-      const pendingFonts = [];
+      const pendingExternal = [];
       const localFailures = [];
       const successfulHeadProbes = new WeakSet();
-      let fontRequests = 0;
+      const externalHosts = [];
       await context.route("**/*", (route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin || ["data:", "blob:"].includes(url.protocol)) return route.continue();
-        if (url.hostname === "fonts.loli.net") {
-          fontRequests += 1;
-          if (fontState === "pending") { pendingFonts.push(route); return; }
-          if (fontState === "failed") return route.abort("timedout");
-          return route.fulfill({ status: 200, contentType: "text/css", body: "" });
-        }
+        externalHosts.push(url.hostname);
+        if (externalState === "pending") { pendingExternal.push(route); return; }
+        if (externalState === "failed") return route.abort("timedout");
         return route.fulfill({ status: 200, contentType: route.request().resourceType() === "script" ? "application/javascript" : "text/html", body: "" });
       });
 
@@ -48,9 +45,9 @@ try {
         if (new URL(request.url()).origin === origin) localFailures.push(request.url());
       });
       try {
-        // Font requests intentionally stay unresolved until after every interaction.
+        // Even an unreachable third party must not delay greeting controls or navigation.
         await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 6000 });
-        await page.waitForFunction(() => document.querySelector("link[data-site-fonts]"), null, { timeout: 6000 });
+        await page.waitForFunction(() => document.querySelector(".route-frame")?.dataset.sharedGlyphs === "0", null, { timeout: 6000 });
         await page.getByTestId("greeting-gate").waitFor({ state: "visible", timeout: 6000 });
         const background = await page.evaluate(async () => {
           const backdrop = document.querySelector(".greeting-gate__backdrop");
@@ -60,9 +57,10 @@ try {
           await image.decode();
           return { url, width: image.naturalWidth, opacity: getComputedStyle(backdrop).opacity };
         });
-        assert.equal(new URL(background.url).pathname, `/images/optimized/${greeting.greeting_background.replace(/\.(png|jpe?g)$/i, ".webp")}`);
+        assert.equal(new URL(background.url).pathname, `/images/optimized/scenes/${greeting.greeting_background.replace(/\.(png|jpe?g)$/i, ".avif")}`);
         assert(background.width > 0 && Number(background.opacity) > 0, "The greeting background must load and remain visible");
 
+        assert.deepEqual(externalHosts, [], "Greeting loads entirely from the site");
         await page.getByTestId("greeting-next").click({ timeout: 3000 });
         await page.waitForFunction(() => document.querySelector("[data-testid='greeting-gate-panel']")?.dataset.activeIndex === "1");
         await page.getByTestId("greeting-prev").click();
@@ -80,20 +78,20 @@ try {
         await page.getByTestId("nav-about").click();
         await page.waitForURL(`${origin}/about`, { waitUntil: "domcontentloaded" });
         await page.locator(".about-panel").waitFor({ state: "visible" });
-        assert.equal(await page.locator("link[data-site-fonts]").count(), 1, "Navigation must not duplicate the font stylesheet");
-        assert.equal(fontRequests, 1);
+        assert.equal(await page.locator('link[rel="preconnect"], link[data-site-fonts]').count(), 0);
+        assert.ok(externalHosts.every((host) => host === "events.vercount.one"), "Only the home visitor counter may contact a third party");
         assert.deepEqual(localFailures, [], "Local scripts, styles and background requests must succeed");
-        results.push({ width, fontState, fontRequests, background, interactions: "next, previous, enter, replay, navigate" });
-        await page.screenshot({ path: fileURLToPath(new URL(`${width}-${fontState}.png`, evidence)) });
+        results.push({ width, externalState, externalHosts, background, interactions: "next, previous, enter, replay, navigate" });
+        await page.screenshot({ path: fileURLToPath(new URL(`${width}-${externalState}.png`, evidence)) });
       } finally {
-        for (const route of pendingFonts) await route.fulfill({ status: 200, contentType: "text/css", body: "" }).catch(() => {});
+        for (const route of pendingExternal) await route.fulfill({ status: 200, contentType: "application/javascript", body: "" }).catch(() => {});
         await context.close();
       }
     }
   }
   assert.deepEqual(pageErrors, [], "Startup and navigation must not throw hydration errors");
   await writeFile(new URL("results.json", evidence), `${JSON.stringify({ passed: true, results, pageErrors }, null, 2)}\n`);
-  console.log("PASS startup: desktop/mobile greeting controls, background and navigation with pending, failed and loaded fonts");
+  console.log("PASS startup: desktop/mobile greeting controls, background and navigation with pending, failed and loaded third parties");
 } finally {
   await browser?.close();
   await server.close();

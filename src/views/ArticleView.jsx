@@ -30,11 +30,11 @@ function renderInline(text, keyPrefix) {
 
     if (match[1] !== undefined) {
       // Bold: **text** or __text__ (groups 1=delim, 2=content)
-      nodes.push(<strong key={`${keyPrefix}-s-${nodeIndex}`}><SharedText>{match[2]}</SharedText></strong>);
+      nodes.push(<strong key={`${keyPrefix}-s-${nodeIndex}`}>{match[2]}</strong>);
       nodeIndex++;
     } else if (match[3] !== undefined) {
       // Italic: *text* or _text_ (groups 3=delim, 4=content)
-      nodes.push(<em key={`${keyPrefix}-e-${nodeIndex}`}><SharedText>{match[4]}</SharedText></em>);
+      nodes.push(<em key={`${keyPrefix}-e-${nodeIndex}`}>{match[4]}</em>);
       nodeIndex++;
     } else if (match[5] !== undefined) {
       // Code: `text` (group 5=content)
@@ -42,13 +42,13 @@ function renderInline(text, keyPrefix) {
       nodeIndex++;
     } else if (match[6] !== undefined) {
       // Strikethrough: ~~text~~ (group 6=content)
-      nodes.push(<del key={`${keyPrefix}-d-${nodeIndex}`}><SharedText>{match[6]}</SharedText></del>);
+      nodes.push(<del key={`${keyPrefix}-d-${nodeIndex}`}>{match[6]}</del>);
       nodeIndex++;
     } else if (match[7] !== undefined) {
       // Link: [text](url) (groups 7=text, 8=url)
       nodes.push(
         <a key={`${keyPrefix}-link-${nodeIndex}`} href={match[8]} target="_blank" rel="noreferrer">
-          <SharedText>{match[7]}</SharedText>
+          {match[7]}
         </a>
       );
       nodeIndex++;
@@ -62,7 +62,7 @@ function renderInline(text, keyPrefix) {
     nodes.push(text.slice(cursor));
   }
 
-  return nodes.length ? nodes.map((node, index) => typeof node === "string" ? <SharedText key={`${keyPrefix}-text-${index}`}>{node}</SharedText> : node) : <SharedText>{text}</SharedText>;
+  return nodes.length ? nodes : text;
 }
 
 function hasFrontmatterSections(postSections) {
@@ -138,7 +138,7 @@ export function ArticleView({ post, verificationOnly = false }) {
       previousArticle={articleLink(neighbors.previous)} nextArticle={articleLink(neighbors.next)}>
     {process.env.NODE_ENV !== "production" && articleMediaErrors.length ? (
       <aside className="article-media-errors" aria-label="Article media errors" data-testid="article-media-errors">
-        <p><SharedText>Some article media could not be rendered.</SharedText></p>
+        <p>Some article media could not be rendered.</p>
         <ul>
           {articleMediaErrors.map((error, errorIndex) => (
             <li key={`${error.code}-${error.line}-${errorIndex}`}>
@@ -245,7 +245,7 @@ export function ArticleView({ post, verificationOnly = false }) {
         );
       }
 
-      return <p key={key} {...cue}><SharedText>{renderInline(block.text, key)}</SharedText></p>;
+      return <p key={key} {...cue}>{renderInline(block.text, key)}</p>;
     })}
     </ArticleReader>
   );

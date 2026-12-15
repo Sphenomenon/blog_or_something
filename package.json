@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "prepare:article-media": "npm run generate:article-media-assets && npm run validate:article-media-content",
-    "predev": "npm run prepare:article-media && npm run generate:site-content",
+    "predev": "npm run optimize-images && npm run prepare:article-media && npm run generate:site-content",
     "dev": "node scripts/dev-site.mjs",
     "dev:verification": "npm run prepare:article-media && npm run generate:site-content && node scripts/media-server.mjs",
     "optimize-images": "node scripts/optimize-images.mjs",

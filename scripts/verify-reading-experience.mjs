@@ -115,8 +115,15 @@ try {
   for (const width of [375, 390, 768, 1024, 1440]) {
     const context = await contextFor(width, true);
     const page = await context.newPage();
+    const thirdParties = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.protocol === "https:") thirdParties.push(url.hostname);
+    });
     await page.goto(`${origin}/posts/${article.slug}`);
     await ready(page, "article.prose > h2");
+    assert.deepEqual(thirdParties, [], "No fonts, music or comments on initial article load");
+    assert.equal(await page.locator("article.prose > :is(p, ul, ol, table, blockquote) [data-shared-glyph]").count(), 0);
     const dimensions = await page.evaluate(() => ({
       viewport: innerWidth, document: document.documentElement.scrollWidth,
       header: document.querySelector(".site-header").getBoundingClientRect().height,
@@ -143,9 +150,10 @@ try {
       const mini = page.getByTestId("music-mini-player");
       const box = await mini.boundingBox();
       assert.ok(box.width <= 56 && box.height <= 56, "Collapsed music does not occupy a full row");
+      assert.equal(await page.getByTestId("music-easter-egg-player").count(), 0);
+      await page.getByTestId("music-easter-egg-toggle").click();
       await page.getByTestId("music-easter-egg-player").waitFor({ state: "attached" });
       await page.evaluate(() => { window.readingTestPlayer = document.querySelector("iframe[data-testid='music-easter-egg-player']"); });
-      await page.getByTestId("music-easter-egg-toggle").click();
       assert.ok((await mini.boundingBox()).width > 200);
       await page.getByTestId("music-easter-egg-toggle").click();
       assert.equal(await page.evaluate(() => window.readingTestPlayer === document.querySelector("iframe[data-testid='music-easter-egg-player']")), true);
@@ -168,6 +176,12 @@ try {
     } else {
       assert.equal(await page.locator(".rail-right").isVisible(), true);
       assert.equal(await page.getByTestId("article-toc-mobile").isVisible(), false);
+      const comments = page.getByTestId("article-comments-container");
+      assert.equal(await comments.locator("iframe").count(), 0);
+      const requested = page.waitForRequest((request) => new URL(request.url()).hostname === "giscus.app");
+      await comments.evaluate((node) => node.scrollIntoView());
+      await requested;
+      assert.equal(await comments.locator("iframe").count(), 1);
     }
     if (width <= 780) {
       await page.getByTestId("header-menu-toggle").click();

@@ -14,7 +14,8 @@ export async function createMediaServer(port = 0) {
   const article = { title: inventory.title, marker: inventory.marker, content: await readFile(validMarkdownPath, "utf8") };
   await writeFile(join(root, "article.json"), JSON.stringify(article));
   execFileSync(process.execPath, [resolve("node_modules/next/dist/bin/next"), "build", root], { stdio: "inherit" });
-  for (const assets of ["third-party", "images/optimized/third-party"]) {
+  execFileSync(process.execPath, ["scripts/optimize-images.mjs"], { stdio: "inherit" });
+  for (const assets of ["third-party", "images/optimized/third-party", "images/optimized/scenes"]) {
     await cp(resolve("public", assets), join(root, "out", assets), { recursive: true });
   }
   for (const image of Object.values(generation.manifest.images)) {

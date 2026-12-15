@@ -97,7 +97,7 @@ export function GreetingGate({ onEnterHome }) {
       aria-labelledby="greeting-title"
       tabIndex={0}
       autoFocus
-      style={{ "--greeting-background": `url("/images/optimized/${greeting.greeting_background.replace(/\.(png|jpe?g)$/i, ".webp")}")` }}
+      style={{ "--greeting-background": `url("/images/optimized/scenes/${greeting.greeting_background.replace(/\.(png|jpe?g)$/i, ".avif")}")` }}
       onKeyDown={handleKeyDown}
       onWheel={handleWheel}
     >
@@ -125,7 +125,7 @@ export function GreetingGate({ onEnterHome }) {
                 <div className="greeting-gate__entry-copy">
                   {panel.avatar && (
                     <div className="greeting-gate__avatar">
-                      <img src={panel.avatar} alt="" loading="eager" />
+                      <img src={panel.avatar === "/images/avatar.jpg" ? "/images/optimized/scenes/avatar.avif" : panel.avatar} width="72" height="72" alt="" loading="eager" />
                     </div>
                   )}
                   <h2>{panel.title}</h2>

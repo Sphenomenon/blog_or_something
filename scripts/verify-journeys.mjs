@@ -25,12 +25,14 @@ try {
       const turn = page.locator("[data-journey-turn]");
       assert.equal(await turn.count(), 1);
       assert.equal(await page.locator("[data-journey-ending]").count(), 1);
-      const loaded = await page.evaluate(() => performance.getEntriesByType("resource")
-        .filter(({ name }) => name.includes("/journeys/")).map(({ name }) => new URL(name).pathname));
-      assert.deepEqual(loaded.sort(), assets.map((name) => `/images/journeys/${name}.webp`).sort());
       const mobile = width <= 820;
-      const style = await turn.evaluate((node) => getComputedStyle(node, "::before").backgroundImage);
-      if (mobile) assert.ok(style.includes(assets[1]), "The second illustration precedes its passage");
+      const expected = assets.map((name) => `/images/optimized/scenes/journeys/${name}${mobile ? "-small" : ""}.avif`);
+      const images = () => page.evaluate(() => performance.getEntriesByType("resource")
+        .filter(({ name }) => name.includes("/images/")).map(({ name }) => new URL(name).pathname));
+      await page.waitForFunction(() => document.querySelector(".journey-backdrop").style.getPropertyValue("--dissolve") === "0");
+      const initial = await images();
+      assert.ok(initial.includes(expected[0]), "Opening illustration is loaded");
+      if (slug !== "jiangxi") assert.deepEqual(initial, [expected[0]], "Distant illustrations stay off the network");
 
       if (slug === "anhui") {
         await page.locator("[data-journey-station]").evaluate((node) => node.scrollIntoView({ block: "center" }));
@@ -47,6 +49,13 @@ try {
         const opacity = +document.querySelector(".journey-backdrop").style.getPropertyValue("--dissolve");
         return reduced ? opacity === 1 : opacity > 0 && opacity < 1;
       }, reducedMotion === "reduce");
+      await page.waitForFunction((asset) => performance.getEntriesByType("resource")
+        .some((entry) => entry.name.endsWith(asset) && entry.decodedBodySize > 0), expected[1]);
+      assert.deepEqual((await images()).sort(), expected.slice().sort());
+      if (mobile) {
+        const style = await turn.evaluate((node) => getComputedStyle(node, "::before").backgroundImage);
+        assert.ok(style.includes(expected[1]), "The second illustration precedes its passage");
+      }
       if (slug === "anhui") {
         assert.equal(await page.locator(".province-bookmark small span").last().evaluate((el) => getComputedStyle(el).opacity), "1");
       }

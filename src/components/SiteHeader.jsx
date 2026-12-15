@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 import { site, sections } from "../data/yaml-loader.js";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { navigateFromLink } from "../lib/navigation.js";
-import { navigationTransition, reducedMotionTransition } from "../lib/motion.js";
-
-const MotionLink = motion.create(Link);
 
 const secondaryViews = [
   { id: "archive", label: site.nav_archive_label },
@@ -17,7 +13,6 @@ const secondaryViews = [
 export function SiteHeader({ routeKey, activeSectionSlug, activeView, query, onQueryChange, onSearchSubmit }) {
   const router = useRouter();
   const headerRef = useRef(null);
-  const shouldReduceMotion = useReducedMotion();
   const [panelState, setPanelState] = useState({ routeKey, value: null });
   const panel = panelState.routeKey === routeKey ? panelState.value : null;
   const searchInputRef = useRef(null);
@@ -75,11 +70,9 @@ export function SiteHeader({ routeKey, activeSectionSlug, activeView, query, onQ
 
   return (
     <header ref={headerRef} className="site-header" data-header-panel={panel ?? "closed"} data-header-view={activeView} onKeyDown={handleEscape}>
-      <MotionLink prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined} tabIndex={0} className="brand" data-testid="brand-home" href="/"
-        whileTap={shouldReduceMotion ? undefined : { scale: 0.985 }}
-        transition={shouldReduceMotion ? reducedMotionTransition : navigationTransition}>
+      <Link prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined} tabIndex={0} className="brand" data-testid="brand-home" href="/">
         <span className="brand-title">{site.brand_name}</span>
-      </MotionLink>
+      </Link>
 
       <div className="site-header__controls">
         <button ref={searchToggleRef} type="button" data-testid="header-search-toggle" aria-expanded={panel === "search"} aria-controls="site-search" aria-label="搜索文章" onClick={() => setPanel(panel === "search" ? null : "search")}>
@@ -92,37 +85,31 @@ export function SiteHeader({ routeKey, activeSectionSlug, activeView, query, onQ
 
       <nav id="site-sections-nav" className="site-nav site-nav--sections" aria-label="主导航：栏目">
         {sections.map((section) => (
-          <MotionLink prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined}
+          <Link prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined}
             tabIndex={0}
             key={section.slug}
             className={activeSectionSlug === section.slug ? "active" : ""}
             data-testid={`nav-section-${section.slug}`}
             href={`/sections/${section.slug}`}
             aria-current={activeSectionSlug === section.slug ? "page" : undefined}
-            whileHover={shouldReduceMotion ? undefined : { scale: 1.045 }}
-            whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
-            transition={shouldReduceMotion ? reducedMotionTransition : navigationTransition}
           >
             {section.shortLabel}
-          </MotionLink>
+          </Link>
         ))}
       </nav>
 
       <nav id="site-secondary-nav" className="site-nav site-nav--secondary" aria-label="辅助导航">
         {secondaryViews.map((view) => (
-          <MotionLink prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined}
+          <Link prefetch={false} onNavigate={panel ? () => setPanel(null) : undefined}
             tabIndex={0}
             key={view.id}
             className={activeView === view.id ? "active" : ""}
             data-testid={`nav-${view.id}`}
             href={`/${view.id}`}
             aria-current={activeView === view.id ? "page" : undefined}
-            whileHover={shouldReduceMotion ? undefined : { scale: 1.045 }}
-            whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
-            transition={shouldReduceMotion ? reducedMotionTransition : navigationTransition}
           >
             {view.label}
-          </MotionLink>
+          </Link>
         ))}
       </nav>
 

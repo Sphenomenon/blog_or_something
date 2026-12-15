@@ -2,7 +2,7 @@ import { sections as yamlSections } from "./yaml-loader.js";
 
 const sections = yamlSections.map((sec) => ({
   ...sec,
-  background: `/images/optimized/${sec.background.replace(/\.(png|jpg|jpeg)$/i, '.webp')}`,
+  background: `/images/optimized/scenes/${sec.background.replace(/\.(png|jpg|jpeg)$/i, '.avif')}`,
 }));
 
 const sectionsBySlug = new Map(sections.map((section) => [section.slug, section]));

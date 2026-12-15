@@ -2,7 +2,7 @@
  * optimize-images.mjs
  *
  * Standalone script using sharp to optimize background and CMS-uploaded images.
- * Produces .webp variants at quality 80, resized to max 1920px width.
+ * Produces WebP copies and lightweight AVIF backgrounds, illustrations and avatar.
  *
  * Usage: npm run optimize-images
  *
@@ -17,7 +17,6 @@
 import sharp from "sharp";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 // ── Configuration ──────────────────────────────────────────────────────────
 const QUALITY = 80;
@@ -47,10 +46,24 @@ function ensureDir(dirPath) {
 }
 
 // ── Main ───────────────────────────────────────────────────────────────────
+async function writeScene(input, name, width, quality) {
+  const output = path.join(OUTPUT_ROOT, "scenes", name + ".avif");
+  if (fs.existsSync(output) && fs.statSync(output).mtimeMs >= fs.statSync(input).mtimeMs) return;
+  await sharp(input).resize({ width, withoutEnlargement: true }).avif({ quality, effort: 4 }).toFile(output);
+}
+
 async function optimize() {
   let totalOptimized = 0;
 
-  ensureDir(OUTPUT_ROOT);
+  ensureDir(path.join(OUTPUT_ROOT, "scenes", "journeys"));
+  await writeScene("public/images/avatar.jpg", "avatar", 216, 54);
+  await writeScene("public/third-party/scp-ambrose-dusk/page-dusk-bridge.jpg", "page-dusk-bridge", 1600, 46);
+  for (const file of fs.readdirSync("public/images/journeys").filter((file) => file.endsWith(".webp"))) {
+    const input = path.join("public/images/journeys", file);
+    const name = "journeys/" + path.parse(file).name;
+    await writeScene(input, name, 1920, 54);
+    await writeScene(input, name + "-small", 1200, 54);
+  }
 
   for (const { root, relative } of SOURCE_DIRS) {
     if (!fs.existsSync(root)) {
@@ -69,6 +82,7 @@ async function optimize() {
     for (const file of imageFiles) {
       const inputPath = path.join(root, file);
       const baseName = path.parse(file).name;
+      if (root === "backgrounds") await writeScene(inputPath, baseName, 1600, 44);
       const outputFile = `${baseName}.webp`;
       const outputPath = path.join(OUTPUT_ROOT, outputFile);
 

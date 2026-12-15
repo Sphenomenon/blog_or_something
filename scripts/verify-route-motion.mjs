@@ -91,6 +91,10 @@ try {
       });
       await page.goto(origin);
       await settle(page, "/");
+      assert.equal(await page.getByTestId("music-easter-egg-player").count(), 0);
+      await page.getByTestId("music-easter-egg-toggle").click();
+      await page.getByTestId("music-easter-egg-player").waitFor({ state: "attached" });
+      await page.getByTestId("music-easter-egg-toggle").click();
       await page.evaluate(() => { window.__persistentPlayer = document.querySelector("[data-testid='music-easter-egg-player']"); });
 
       const targets = ["/archive", "/about", "/food-map", ...sections.map((section) => `/sections/${section.slug}`), "/"];

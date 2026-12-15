@@ -20,7 +20,7 @@
   --dusk-haze: rgb(38 63 76 / 0.28);
   --dusk-ember: rgb(126 74 67 / 0.22);
   --dusk-terminator: linear-gradient(104deg, rgb(7 9 13 / 0.1) 0%, rgb(7 9 13 / 0.34) 43%, rgb(179 154 99 / 0.12) 43.6%, rgb(126 74 67 / 0.1) 44.4%, rgb(7 9 13 / 0.72) 68%, rgb(7 9 13 / 0.9) 100%);
-  --dusk-scene: url("/third-party/scp-ambrose-dusk/page-dusk-bridge.jpg");
+  --dusk-scene: url("/images/optimized/scenes/page-dusk-bridge.avif");
   --dusk-noise: url("/third-party/scp-ambrose-dusk/twbg-long.png");
 
   --surface-page: var(--bg-0);
@@ -66,10 +66,8 @@
   --border-accent: 4px solid var(--accent-oxide);
   --border-accent-warm: 4px solid var(--accent-rust);
 
-  --font-body: "Noto Serif SC", "Source Han Serif SC", "PingFang SC", serif;
-  --font-ui: "Noto Sans SC", "Source Han Sans SC", sans-serif;
-  --font-mono: "JetBrains Mono", "IBM Plex Mono", monospace;
-  --font-display: "Noto Serif SC", "Source Han Serif SC", serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", Menlo, Consolas, monospace;
+  --font-display: var(--font-body);
 
   --text-body-size: 17px;
   --text-body-line: 1.9;
@@ -193,8 +191,8 @@
   --faint: #b2bdb9;
   --link: #e6c895;
   --hairline: rgb(224 229 214 / 16%);
-  --font-body: "Noto Serif SC", "Songti SC", "Source Han Serif SC", "STSong", serif;
-  --font-ui: "Noto Sans SC", "PingFang SC", sans-serif;
+  --font-body: "Noto Serif SC", "Songti SC", "Source Han Serif SC", "STSong", SimSun, serif;
+  --font-ui: "Noto Sans SC", "PingFang SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
   --gutter: clamp(1.2rem, 5.5vw, 6rem);
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -243,6 +241,12 @@ ol, ul { list-style: none; padding: 0; }
 .brand { color: var(--paper); margin-right: auto; font: 500 1.25rem/1.5 var(--font-body); letter-spacing: .14em; }
 .site-nav, .site-header__controls { display: flex; align-items: center; gap: clamp(1rem, 2vw, 2.6rem); }
 .site-nav a { padding-block: .55rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .site-nav a, .brand { transition: scale .22s cubic-bezier(.32, 0, .24, 1); }
+  .site-nav a:hover { scale: 1.045; }
+  .site-nav a:active { scale: .94; }
+  .brand:active { scale: .985; }
+}
 .site-nav .active { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .6em; }
 .site-header__controls { display: none; }
 .search-box { width: clamp(7rem, 12vw, 12rem); margin-left: auto; }
@@ -506,8 +510,11 @@ time, .friend-link-domain { color: var(--faint); font: .8rem/1.6 var(--font-ui);
   z-index: -1; background: rgb(var(--ink)) var(--opening) 79% center / cover;
 }
 .journey-backdrop::before {
-  content: ""; background: var(--closing) 79% center / cover;
+  content: ""; background: 79% center / cover;
   opacity: var(--dissolve, 0);
+}
+@media (width > 820px) {
+  [data-closing] .journey-backdrop::before { background-image: var(--closing); }
 }
 .journey-backdrop::after {
   content: "";
@@ -579,7 +586,7 @@ time, .friend-link-domain { color: var(--faint); font: .8rem/1.6 var(--font-ui);
   [data-journey] .article-hero::before, [data-journey] .prose > [data-journey-turn]::before {
     content: ""; position: absolute; inset-inline: 0; top: 0; pointer-events: none; z-index: -1;
     height: clamp(20rem, 56svh, 36rem);
-    background: var(--opening) 86% center / cover;
+    background: var(--opening-small) 86% center / cover;
     mask-image: linear-gradient(#0003, black 36%, #000c 55%, #0002 82%, transparent);
   }
   [data-journey] .prose > [data-journey-turn] {
@@ -588,9 +595,10 @@ time, .friend-link-domain { color: var(--faint); font: .8rem/1.6 var(--font-ui);
   [data-journey] .prose > [data-journey-turn]::before {
     top: auto; bottom: calc(100% - 2.5rem);
     left: calc(50% - 50vw); width: 100vw;
-    height: clamp(14rem, 44svh, 29rem); background-image: var(--closing);
+    height: clamp(14rem, 44svh, 29rem); background-image: none;
     mask-image: linear-gradient(transparent, black 40%, black 62%, transparent);
   }
+  [data-closing] .prose > [data-journey-turn]::before { background-image: var(--closing-small); }
 }
 
 .article-code-block {

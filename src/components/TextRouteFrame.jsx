@@ -8,10 +8,13 @@ export function TextRouteFrame({ children, greeting, pathname }) {
     invalidateTextTransition(frame);
     if (!window.location.hash) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     prepareTextTransition(frame, { transition: true });
+    if (greeting || frame.querySelector(".travel, .article-layout--travel") || !document.startViewTransition) return;
+
     let request = null;
     const refresh = () => {
-      if (request !== null) window.cancelAnimationFrame(request);
+      if (request !== null) return;
       request = window.requestAnimationFrame(() => {
+        request = null;
         try {
           if (document.documentElement.matches(":active-view-transition")) {
             refresh();
@@ -19,7 +22,6 @@ export function TextRouteFrame({ children, greeting, pathname }) {
           }
         } catch { /* Browsers without the selector still refresh normally. */ }
         prepareTextTransition(frame);
-        request = null;
       });
     };
     const prepare = (event) => {
@@ -27,7 +29,8 @@ export function TextRouteFrame({ children, greeting, pathname }) {
       if (!event.target.closest?.("a[href], button")) return;
       prepareTextTransition(frame);
     };
-    window.addEventListener("scroll", refresh, { passive: true });
+    // Refresh at rest for history navigation. Link activation still measures synchronously.
+    window.addEventListener("scrollend", refresh);
     window.addEventListener("resize", refresh, { passive: true });
     document.addEventListener("pointerdown", prepare, true);
     document.addEventListener("keydown", prepare, true);
@@ -40,7 +43,7 @@ export function TextRouteFrame({ children, greeting, pathname }) {
     contentObserver.observe(frame, { childList: true, subtree: true });
     return () => {
       if (request !== null) window.cancelAnimationFrame(request);
-      window.removeEventListener("scroll", refresh);
+      window.removeEventListener("scrollend", refresh);
       window.removeEventListener("resize", refresh);
       document.removeEventListener("pointerdown", prepare, true);
       document.removeEventListener("keydown", prepare, true);

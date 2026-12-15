@@ -101,6 +101,10 @@ async function runScenario(browser, baseUrl, viewport, reducedMotion) {
   await page.route(/music\.163\.com/, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>music fixture</title>" }));
 
   await page.goto(`${baseUrl}/lightbox`, { waitUntil: "networkidle" });
+  assert.equal(await page.getByTestId("music-easter-egg-player").count(), 0);
+  await page.getByTestId("music-easter-egg-toggle").click();
+  await page.getByTestId("music-easter-egg-player").waitFor({ state: "attached" });
+  await page.getByTestId("music-easter-egg-toggle").click();
   const opener = page.getByTestId("article-media-opener-1");
   await opener.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo(0, 640));

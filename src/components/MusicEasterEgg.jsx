@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { music } from "../data/yaml-loader.js";
 
 const NETEASE_PLAYER_HEIGHT = "66";
@@ -63,12 +63,6 @@ export function MusicEasterEgg({ variant = "full", isHomeReady = true }) {
     isExpanded ? "is-expanded" : "is-collapsed"
   ].join(" ");
 
-  useEffect(() => {
-    if (shouldRender && playerUrl && !hasMountedPlayer) {
-      setHasMountedPlayer(true);
-    }
-  }, [hasMountedPlayer, playerUrl, shouldRender]);
-
   const availability = useMemo(() => {
     if (playerUrl) {
       return {
@@ -104,7 +98,10 @@ export function MusicEasterEgg({ variant = "full", isHomeReady = true }) {
         aria-expanded={isExpanded}
         aria-label={`${isExpanded ? "收起音乐" : "展开音乐"}：${music.title}`}
         aria-controls="music-easter-egg-panel"
-        onClick={() => setIsExpanded((current) => !current)}
+        onClick={() => {
+          setHasMountedPlayer(true);
+          setIsExpanded((current) => !current);
+        }}
       >
         <span className="music-easter-egg__icon" aria-hidden="true">♪</span>
         <span className="music-easter-egg__title">{music.title}</span>
@@ -129,7 +126,7 @@ export function MusicEasterEgg({ variant = "full", isHomeReady = true }) {
         </div>
 
         <div className={playerShellClassName} data-expanded={isExpanded}>
-          {playerUrl ? (
+          {playerUrl ? hasMountedPlayer && (
             <iframe
               className="music-easter-egg__player"
               data-testid="music-easter-egg-player"
